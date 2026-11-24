@@ -1,0 +1,47 @@
+# tino
+
+Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
+
+> Ainda não há código. A arquitetura abaixo é o **alvo**: ao criar os primeiros arquivos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+
+## Como trabalhamos (SDD)
+
+Toda feature passa por **spec → plano → tarefas → implementação**, com aprovação do dev entre as etapas. O fluxo, as regras e os templates estão em [`.specs/README.md`](.specs/README.md) — leia antes de começar qualquer feature.
+
+## Stack
+
+**Base** — o que usamos desde o início:
+
+| Camada    | Tecnologia                                   |
+| --------- | -------------------------------------------- |
+| Monorepo  | pnpm workspaces · TypeScript                 |
+| API       | Express 5 · zod · JWT                        |
+| Web       | Next 16 (App Router) · TanStack Query · axios |
+| Banco     | PostgreSQL · Prisma                          |
+
+**A definir na M0** — necessários, mas ainda sem escolha: runner de testes (Vitest sugerido), biblioteca de estilos (Tailwind, CSS Modules…), hash de senha, ferramenta de build da API. Os componentes de UI são próprios, feitos a partir do design (T03).
+
+**Candidatas para o futuro** — só entram quando uma feature precisar, com a necessidade justificada no `plan.md` e a autorização "Nova dependência" marcada:
+
+| Tecnologia             | Quando faria sentido                                              |
+| ---------------------- | ----------------------------------------------------------------- |
+| Redis (ioredis)        | Cache do dashboard, se as agregações ficarem lentas               |
+| S3/MinIO               | Anexar comprovantes ou importar extratos em arquivo               |
+| pino + Loki            | Logs estruturados e centralizados, quando houver deploy (até lá, `console`) |
+| Cron (agendador)       | Transações recorrentes ou lembretes de contas a vencer            |
+
+## Arquitetura
+
+**apps/api** — Express 5 + TypeScript ESM. `index.ts` (boot) → `server.ts` (monta routers) → `src/modules/<dominio>/`. Cada módulo segue `*.routes.ts` → `*.controller.ts` → `*.service.ts`, com `*.schema.ts` (zod) e testes `*.spec.ts` colocados ao lado do arquivo testado. Imports usam os aliases `@modules/*` e `@shared/*` **com extensão `.js`** (nodenext).
+
+**apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas; a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
+
+**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). Começa só com `@repo/database` (Prisma + PostgreSQL; client gerado em `src/generated`). Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
+
+## Regras do domínio
+
+- **Dados são do usuário**: toda leitura e escrita filtra pelo usuário autenticado. Um usuário nunca vê nem altera dado de outro — vale também para ids recebidos na URL.
+- **Dinheiro é centavo inteiro** no banco, na API e nos cálculos; vira `R$ 1.234,56` só na exibição.
+- **Data de transação é `YYYY-MM-DD`**, sem hora e sem conversão de fuso.
+
+Detalhes por camada: [`backend.md`](.specs/guidelines/backend.md) · [`frontend.md`](.specs/guidelines/frontend.md).

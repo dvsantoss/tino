@@ -6,9 +6,11 @@ Gestão financeira pessoal, minimalista e com foco em dashboards.
 
 ## Stack
 
-- Next.js + TypeScript
-- PostgreSQL + Prisma
-- Zod
+Monorepo com pnpm workspaces, todo em TypeScript:
+
+- `apps/web` — Next.js + TanStack Query
+- `apps/api` — Express + Zod
+- `packages/database` — PostgreSQL + Prisma
 
 ## Roadmap
 
