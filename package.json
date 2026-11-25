@@ -15,6 +15,12 @@
     "typecheck": "pnpm -r --no-bail typecheck",
     "test": "pnpm -r test",
     "test:cov": "pnpm -r test:cov",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @repo/database db:migrate",
+    "db:seed": "pnpm --filter @repo/database db:seed",
+    "db:reset": "pnpm --filter @repo/database db:reset",
+    "db:studio": "pnpm --filter @repo/database db:studio",
     "prepare": "husky"
   },
   "devDependencies": {

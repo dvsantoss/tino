@@ -8,7 +8,14 @@ const webFiles = ['apps/web/**/*.{js,jsx,ts,tsx}'];
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/', '**/dist/', '**/.next/', '**/coverage/', '**/next-env.d.ts'],
+    ignores: [
+      '**/node_modules/',
+      '**/dist/',
+      '**/.next/',
+      '**/coverage/',
+      '**/next-env.d.ts',
+      '**/src/generated/',
+    ],
   },
 
   js.configs.recommended,

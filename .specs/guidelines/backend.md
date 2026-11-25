@@ -25,6 +25,18 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 - **Data de transação é data, não instante**: `YYYY-MM-DD`, guardada como `@db.Date`, sem conversão de fuso. Uma despesa de 31/10 é de 31/10 em qualquer lugar.
 - Períodos ("o mês", "últimos 6 meses") são intervalos dessas datas, montados pelos helpers de período — nunca com `Date` em UTC.
 
+## Banco
+
+- **Valor com sinal**: entrada na conta é positiva e saída é negativa (despesa `< 0`, receita `> 0`; na transferência, origem `< 0` e destino `> 0`).
+- **Saldo é calculado, nunca guardado**: `saldo inicial + SUM(amount)` até a data desejada.
+- **Orçamento tem vigência**: vale a partir de `startMonth` (dia 1) até um mais novo da mesma categoria. Mudar o valor cria um registro novo.
+- **Transferência** são duas transações `TRANSFER` com o mesmo `transferId` e sem categoria. Não entram em receitas nem despesas.
+- **Schema**: models em inglês, tabelas e colunas em snake_case via `@@map`/`@map`; ids `uuid(7)`; toda tabela de dados tem `userId`.
+- **Acesso**: use o client de `@shared/database/prisma.js`, nunca `new PrismaClient`. Ele recusa dinheiro não inteiro (`NonIntegerMoneyError`), porque o Prisma truncaria `10.5` para `10` calado.
+- **Datas lidas do banco** chegam como meia-noite UTC: extraia o dia com `toISOString().slice(0, 10)` (ou o helper da T05), nunca com `getDate()`.
+- **Migration**: mude o `schema.prisma` e rode `pnpm db:migrate --name <descricao>`. A migration gerada é versionada.
+- **Testes com banco** rodam no `tino_test` (`TEST_DATABASE_URL`) e exigem `pnpm db:up`. Cada teste cria o próprio usuário com e-mail único e apaga no fim.
+
 ## Entrada, saída e erros
 
 - Valide a entrada com o middleware `validate` e um schema zod em `<dominio>.schema.ts`.

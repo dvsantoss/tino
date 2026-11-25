@@ -7,6 +7,9 @@ dist/
 next-env.d.ts
 *.tsbuildinfo
 
+# Client gerado pelo Prisma (recriado no pnpm install)
+**/src/generated/
+
 # Testes
 coverage/
 
