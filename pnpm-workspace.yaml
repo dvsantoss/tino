@@ -3,7 +3,9 @@ packages:
   - packages/*
 
 allowBuilds:
+  '@prisma/engines': true
   esbuild: true
+  prisma: true
 
 # Plugins do eslint-config-next ainda declaram só ESLint <=9, mas rodam no 10
 # via fixupPluginRules do próprio Next (verificado com regras de React, hooks e Next)

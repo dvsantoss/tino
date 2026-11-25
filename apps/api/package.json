@@ -11,6 +11,7 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
+    "@repo/database": "workspace:*",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   },

@@ -1,0 +1,23 @@
+# Infra local de desenvolvimento; os valores vêm do .env da raiz (veja o .env.example)
+name: tino
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env da raiz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da raiz}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env da raiz}
+    ports:
+      - '${POSTGRES_PORT:?defina POSTGRES_PORT no .env da raiz}:5432'
+    volumes:
+      # A partir do Postgres 18 a imagem espera o volume em /var/lib/postgresql
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
