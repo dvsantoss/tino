@@ -2,7 +2,7 @@
 
 Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
 
-> Ainda não há código. A arquitetura abaixo é o **alvo**: ao criar os primeiros arquivos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+> O esqueleto do monorepo já existe (web, API e a rota `GET /health`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
 
 ## Como trabalhamos (SDD)
 
@@ -12,23 +12,27 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **Base** — o que usamos desde o início:
 
-| Camada    | Tecnologia                                   |
-| --------- | -------------------------------------------- |
-| Monorepo  | pnpm workspaces · TypeScript                 |
-| API       | Express 5 · zod · JWT                        |
-| Web       | Next 16 (App Router) · TanStack Query · axios |
-| Banco     | PostgreSQL · Prisma                          |
+| Camada    | Tecnologia                                       |
+| --------- | ------------------------------------------------ |
+| Monorepo  | pnpm workspaces · TypeScript                     |
+| API       | Express 5 · zod · JWT                            |
+| Web       | Next 16 (App Router) · TanStack Query · axios    |
+| Banco     | PostgreSQL · Prisma                              |
+| Build     | tsdown (API) · `next build` (web)                |
+| Qualidade | ESLint · Prettier · Vitest · husky + lint-staged |
 
-**A definir na M0** — necessários, mas ainda sem escolha: runner de testes (Vitest sugerido), biblioteca de estilos (Tailwind, CSS Modules…), hash de senha, ferramenta de build da API. Os componentes de UI são próprios, feitos a partir do design (T03).
+**Versões travadas de propósito:** TypeScript fica na 6.0 enquanto o `typescript-eslint` não aceitar a 7. As versões compartilhadas (`typescript`, `@types/node`, `vitest`) ficam no `catalog:` do `pnpm-workspace.yaml`; nos apps, use `"catalog:"`.
+
+**A definir na M0** — necessários, mas ainda sem escolha: biblioteca de estilos (Tailwind, CSS Modules…), hash de senha. Os componentes de UI são próprios, feitos a partir do design (T03).
 
 **Candidatas para o futuro** — só entram quando uma feature precisar, com a necessidade justificada no `plan.md` e a autorização "Nova dependência" marcada:
 
-| Tecnologia             | Quando faria sentido                                              |
-| ---------------------- | ----------------------------------------------------------------- |
-| Redis (ioredis)        | Cache do dashboard, se as agregações ficarem lentas               |
-| S3/MinIO               | Anexar comprovantes ou importar extratos em arquivo               |
-| pino + Loki            | Logs estruturados e centralizados, quando houver deploy (até lá, `console`) |
-| Cron (agendador)       | Transações recorrentes ou lembretes de contas a vencer            |
+| Tecnologia       | Quando faria sentido                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| Redis (ioredis)  | Cache do dashboard, se as agregações ficarem lentas                         |
+| S3/MinIO         | Anexar comprovantes ou importar extratos em arquivo                         |
+| pino + Loki      | Logs estruturados e centralizados, quando houver deploy (até lá, `console`) |
+| Cron (agendador) | Transações recorrentes ou lembretes de contas a vencer                      |
 
 ## Arquitetura
 

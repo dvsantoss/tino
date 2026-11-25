@@ -11,14 +11,14 @@ O design de referência é o canvas **Finanças Pessoais — Telas**: <https://c
 - Replique fielmente espaçamento, tipografia, cores e textos. Divergência necessária vai para "Divergências do design" no `implementation.md`, com o motivo.
 - Os dados nos artboards são de exemplo: nunca copie valores, nomes ou cálculos fixos para os componentes. O único lugar onde eles entram é o seed de desenvolvimento.
 
-| Tela          | Desktop                 | Mobile                        |
-| ------------- | ----------------------- | ----------------------------- |
-| Visão geral   | `Main.dc.html`          | `MobileDashboard.dc.html`     |
-| Transações    | `Transacoes.dc.html`    | `MobileTransacoes.dc.html`    |
+| Tela           | Desktop                 | Mobile                        |
+| -------------- | ----------------------- | ----------------------------- |
+| Visão geral    | `Main.dc.html`          | `MobileDashboard.dc.html`     |
+| Transações     | `Transacoes.dc.html`    | `MobileTransacoes.dc.html`    |
 | Nova transação | `NovaTransacao.dc.html` | `MobileNovaTransacao.dc.html` |
-| Orçamentos    | `Orcamentos.dc.html`    | `MobileOrcamentos.dc.html`    |
-| Contas        | `Contas.dc.html`        | —                             |
-| Categorias    | `Categorias.dc.html`    | —                             |
+| Orçamentos     | `Orcamentos.dc.html`    | `MobileOrcamentos.dc.html`    |
+| Contas         | `Contas.dc.html`        | —                             |
+| Categorias     | `Categorias.dc.html`    | —                             |
 
 Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o padrão das telas mobile existentes.
 
