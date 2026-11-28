@@ -1,17 +1,13 @@
+import { addMonths, fromDbDate, makeIsoDate } from '@repo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestClient, uniqueEmail } from '../testing/test-client.js';
-import { isoDay, shiftMonth, toIsoDate } from './dates.js';
 import { FOOD_BY_MONTH, MONTHLY_EXPENSE, MONTHLY_INCOME, SEED_USER } from './fixtures.js';
 import { seed } from './seed.js';
 
 const prisma = createTestClient();
-const TODAY = new Date(2026, 10, 24); // 24/11/2026, como nas telas
-const CURRENT = { year: 2026, month: 11 };
-const monthPrefix = (offset: number) => {
-  const { year, month } = shiftMonth(CURRENT, offset);
-  return isoDay(year, month, 1).slice(0, 7);
-};
+const TODAY = new Date('2026-11-24T12:00:00.000Z'); // 24/11/2026, como nas telas
+const monthPrefix = (offset: number) => addMonths('2026-11-01', offset).slice(0, 7);
 
 type Row = Awaited<ReturnType<typeof loadTransactions>>[number];
 let rows: Row[];
@@ -24,7 +20,7 @@ async function loadTransactions() {
   });
 }
 
-const inMonth = (offset: number) => (r: Row) => toIsoDate(r.date).startsWith(monthPrefix(offset));
+const inMonth = (offset: number) => (r: Row) => fromDbDate(r.date).startsWith(monthPrefix(offset));
 const sum = (items: Row[]) => items.reduce((total, r) => total + r.amount, 0);
 const expenses = (items: Row[]) => items.filter((r) => r.type === 'EXPENSE');
 const topCategory = (r: Row) => r.category?.parent?.name ?? r.category?.name;
@@ -115,7 +111,7 @@ describe('seed · mês atual', () => {
         0 -
         sum(
           expenses(current()).filter((r) =>
-            toIsoDate(r.date).endsWith(`-${String(i + 1).padStart(2, '0')}`),
+            fromDbDate(r.date).endsWith(`-${String(i + 1).padStart(2, '0')}`),
           ),
         ),
     );
@@ -139,7 +135,7 @@ describe('seed · mês atual', () => {
     for (const [day, description, account, amount] of listed) {
       const found = current().find(
         (r) =>
-          toIsoDate(r.date) === isoDay(2026, 11, day) &&
+          fromDbDate(r.date) === makeIsoDate(2026, 11, day) &&
           r.description === description &&
           r.account.name === account &&
           r.amount === amount,

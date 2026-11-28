@@ -21,9 +21,12 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 
 ## Dinheiro e datas
 
-- **Dinheiro é centavo inteiro** em todo lugar: no banco (`Int`), nos cálculos e no JSON da API (`123456` = R$ 1.234,56). A conversão de/para reais usa os helpers de dinheiro (issue T05).
-- **Data de transação é data, não instante**: `YYYY-MM-DD`, guardada como `@db.Date`, sem conversão de fuso. Uma despesa de 31/10 é de 31/10 em qualquer lugar.
-- Períodos ("o mês", "últimos 6 meses") são intervalos dessas datas, montados pelos helpers de período — nunca com `Date` em UTC.
+Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca reimplemente nem copie.
+
+- **Dinheiro é centavo inteiro** em todo lugar: no banco (`Int`), nos cálculos e no JSON da API (`123456` = R$ 1.234,56). Texto em reais vira centavos com `toCents`, que devolve `null` para o que não é dinheiro; nunca com `parseFloat(...) * 100`.
+- **Data de transação é data, não instante**: `YYYY-MM-DD`, guardada como `@db.Date`, sem conversão de fuso. Uma despesa de 31/10 é de 31/10 em qualquer lugar. No código, a data circula como texto (`IsoDate`); o `Date` só existe na fronteira com o Prisma, via `toDbDate`/`fromDbDate`.
+- **"Hoje" é o dia em `America/Sao_Paulo`**, pelo `today()`, nunca pelo relógio local ou UTC do servidor: às 22h de 30/11 em São Paulo já é 01/12 em UTC.
+- **Períodos** ("o mês", "últimos 6 meses") são intervalos fechados de `YYYY-MM-DD` (`monthPeriod`, `previousMonth`, `lastMonths`): na consulta, `date >= start AND date <= end`.
 
 ## Banco
 
@@ -33,7 +36,7 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 - **Transferência** são duas transações `TRANSFER` com o mesmo `transferId` e sem categoria. Não entram em receitas nem despesas.
 - **Schema**: models em inglês, tabelas e colunas em snake_case via `@@map`/`@map`; ids `uuid(7)`; toda tabela de dados tem `userId`.
 - **Acesso**: use o client de `@shared/database/prisma.js`, nunca `new PrismaClient`. Ele recusa dinheiro não inteiro (`NonIntegerMoneyError`), porque o Prisma truncaria `10.5` para `10` calado.
-- **Datas lidas do banco** chegam como meia-noite UTC: extraia o dia com `toISOString().slice(0, 10)` (ou o helper da T05), nunca com `getDate()`.
+- **Datas lidas do banco** chegam como meia-noite UTC: extraia o dia com `fromDbDate`, nunca com `getDate()`.
 - **Migration**: mude o `schema.prisma` e rode `pnpm db:migrate --name <descricao>`. A migration gerada é versionada.
 - **Testes com banco** rodam no `tino_test` (`TEST_DATABASE_URL`) e exigem `pnpm db:up`. Cada teste cria o próprio usuário com e-mail único e apaga no fim.
 

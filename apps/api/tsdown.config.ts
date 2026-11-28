@@ -7,6 +7,6 @@ export default defineConfig({
   target: 'node22',
   outDir: 'dist',
   fixedExtension: false,
-  // O pacote exporta TypeScript cru, que o Node não executa de dentro de node_modules
-  noExternal: ['@repo/database'],
+  // Os pacotes exportam TypeScript cru, que o Node não executa de dentro de node_modules
+  noExternal: ['@repo/database', '@repo/shared'],
 });

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@repo/database": "workspace:*",
+    "@repo/shared": "workspace:*",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   },

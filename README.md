@@ -11,6 +11,7 @@ Monorepo com pnpm workspaces, todo em TypeScript:
 - `apps/web` — Next.js + TanStack Query
 - `apps/api` — Express + Zod
 - `packages/database` — `@repo/database`: PostgreSQL + Prisma (schema, migrations, seed)
+- `packages/shared` — `@repo/shared`: helpers de dinheiro, datas e períodos usados por web e API
 
 ## Como rodar
 

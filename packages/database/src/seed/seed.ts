@@ -1,6 +1,7 @@
+import { addMonths, makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
+
 import type { DatabaseClient } from '../client.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { dateOnly, isoDay, shiftMonth } from './dates.js';
 import {
   ACCOUNTS,
   BUDGETS,
@@ -15,7 +16,7 @@ export type SeedOptions = { today?: Date };
 
 /** Apaga e recria o usuário de exemplo com 12 meses de dados. Não toca em outros usuários. */
 export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedOptions = {}) {
-  const current = { year: today.getFullYear(), month: today.getMonth() + 1 };
+  const current = parseIsoDate(appToday(today));
   const months = buildMonths(current);
 
   return prisma.$transaction(
@@ -69,7 +70,7 @@ export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedO
 
       const rows: Prisma.TransactionCreateManyInput[] = [];
       for (const { year, month, expenses, incomes, transfers } of months) {
-        const date = (day: number) => dateOnly(isoDay(year, month, day));
+        const date = (day: number) => toDbDate(makeIsoDate(year, month, day));
         for (const e of expenses) {
           rows.push({
             userId,
@@ -125,12 +126,15 @@ export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedO
         });
       }
 
-      const firstMonth = shiftMonth(current, -(months.length - 1));
+      const firstMonth = addMonths(
+        makeIsoDate(current.year, current.month, 1),
+        -(months.length - 1),
+      );
       await tx.budget.createMany({
         data: Object.entries(BUDGETS).map(([name, amount]) => ({
           userId,
           categoryId: categoryId(name),
-          startMonth: dateOnly(isoDay(firstMonth.year, firstMonth.month, 1)),
+          startMonth: toDbDate(firstMonth),
           amount,
         })),
       });
