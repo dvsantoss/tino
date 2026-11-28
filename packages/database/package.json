@@ -26,6 +26,7 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@repo/shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "pg": "^8.23.1"

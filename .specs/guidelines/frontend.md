@@ -41,5 +41,6 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 
 ## Formatação
 
-- A API envia valores em centavos (inteiro) e datas como `YYYY-MM-DD`. A conversão para `R$ 1.234,56` e `31/10/2026` acontece só na exibição, pelos helpers de dinheiro e datas (issue T05) — nunca com formatação manual nem `new Date('YYYY-MM-DD')`, que converte o fuso.
+- A API envia valores em centavos (inteiro) e datas como `YYYY-MM-DD`. A conversão para `R$ 1.234,56` e `31/10/2026` acontece só na exibição, pelos helpers de `@repo/shared`: `formatBRL` (sinal, sem centavos, sem símbolo) e `formatDate` (os formatos do design). Nunca use formatação manual, `toLocaleString` nem `new Date('YYYY-MM-DD')`, que converte o fuso.
+- Valor digitado vira centavos com `toCents` (aceita `1.234,56`, `R$ 12,30`, `12.30`; devolve `null` para o que não é dinheiro). "Hoje" e o mês atual vêm de `today()`, no fuso `America/Sao_Paulo`.
 - Toda tela trata os estados carregando · vazio · erro · sucesso.

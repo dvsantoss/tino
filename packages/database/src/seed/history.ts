@@ -1,4 +1,5 @@
-import { shiftMonth } from './dates.js';
+import { addMonths, makeIsoDate, parseIsoDate } from '@repo/shared';
+
 import {
   FOOD_BY_MONTH,
   LAST_SIX_MONTHS,
@@ -122,7 +123,9 @@ export function buildMonths(current: { year: number; month: number }): PlannedMo
   const months: PlannedMonth[] = [];
 
   for (let index = 0; index <= HISTORY_MONTHS; index++) {
-    const { year, month } = shiftMonth(current, index - HISTORY_MONTHS);
+    const { year, month } = parseIsoDate(
+      addMonths(makeIsoDate(current.year, current.month, 1), index - HISTORY_MONTHS),
+    );
     const isCurrent = index === HISTORY_MONTHS;
 
     const expenses = isCurrent ? CURRENT_MONTH_EXPENSES : historyExpenses(index);

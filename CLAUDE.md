@@ -2,7 +2,7 @@
 
 Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
 
-> O esqueleto do monorepo já existe (web, API com `GET /health` e o banco `@repo/database` com schema, migration e seed). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+> O esqueleto do monorepo já existe (web, API com `GET /health` o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
 
 ## Como trabalhamos (SDD)
 
@@ -40,12 +40,13 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas; a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
 
-**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). Começa só com `@repo/database` (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
+**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). `@repo/shared` tem os helpers de dinheiro, datas e períodos usados por web, API e seed; seus imports internos levam extensão `.ts` (o Turbopack não traduz `.js` para `.ts`). `@repo/database` tem o banco (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
 
 ## Regras do domínio
 
 - **Dados são do usuário**: toda leitura e escrita filtra pelo usuário autenticado. Um usuário nunca vê nem altera dado de outro — vale também para ids recebidos na URL.
 - **Dinheiro é centavo inteiro** no banco, na API e nos cálculos; vira `R$ 1.234,56` só na exibição.
 - **Data de transação é `YYYY-MM-DD`**, sem hora e sem conversão de fuso.
+- **"Hoje" é o dia em `America/Sao_Paulo`**, em web e API (`today()` de `@repo/shared`).
 
 Detalhes por camada: [`backend.md`](.specs/guidelines/backend.md) · [`frontend.md`](.specs/guidelines/frontend.md).
