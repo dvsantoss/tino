@@ -59,6 +59,8 @@ model Account {
   type           AccountType
   // Saldo atual = saldo inicial + soma das transações (nunca guardado)
   initialBalance Int         @default(0) @map("initial_balance")
+  // Nulo = ativa; arquivada some das listas, mas mantém as transações
+  archivedAt     DateTime?   @map("archived_at")
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 

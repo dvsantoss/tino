@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { DialogDemo } from '@/domains/design/components/DialogDemo';
 import { ShowcaseSection } from '@/domains/design/components/ShowcaseSection';
 import { Button } from '@/shared/components/Button';
 import { CoinIcon } from '@/shared/components/CoinIcon';
@@ -107,6 +108,12 @@ export function ComponentsSection() {
             <CoinIcon className="size-30 -rotate-12" />
             <CoinIcon className="size-16" label="Moeda com cifrão" />
             <CoinIcon className="size-8" />
+          </div>
+        </Group>
+
+        <Group title="Dialog">
+          <div>
+            <DialogDemo />
           </div>
         </Group>
 

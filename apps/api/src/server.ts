@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { accountsRouter } from '@modules/accounts/accounts.routes.js';
 import { healthRouter } from '@modules/health/health.routes.js';
 import { usersRouter } from '@modules/users/users.routes.js';
 import { env } from '@shared/config/env.js';
@@ -21,6 +22,7 @@ export function createServer({ devUserEmail = env.DEV_USER_EMAIL }: ServerOption
 
   app.use(currentUser(devUserEmail));
   app.use(usersRouter);
+  app.use(accountsRouter);
 
   app.use(errorHandler);
 

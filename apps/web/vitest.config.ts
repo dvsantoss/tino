@@ -7,10 +7,11 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.spec.{ts,tsx}'],
+    setupFiles: ['src/shared/testing/setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.spec.{ts,tsx}', 'src/app/**'],
+      exclude: ['src/**/*.spec.{ts,tsx}', 'src/app/**', 'src/shared/testing/**'],
     },
   },
 });

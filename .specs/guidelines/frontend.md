@@ -31,7 +31,8 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Cor de categoria é dado:** a tela pinta a amostra com a cor gravada, por `style={{ backgroundColor }}`. As opções ficam em `CATEGORY_COLORS`, de `@repo/shared`.
 - **Contraste:** todo texto fica em 4,5:1 ou mais. Os pares permitidos estão no `theme.spec.ts`. Ficam abaixo, e portanto proibidos para texto: Cinza de apoio sobre Superfície ativa (4,50 arredondado, 4,496 de fato), Positivo e Atenção sobre Superfície.
 - **Hachura (`hatch`) é só desenho** (o miolo da moeda), nunca texto: fica abaixo de 4,5:1 sobre Papel.
-- **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label`, `Money` (centavos, com `sign` e `tone`) e `CoinIcon` (a moeda com cifrão; decorativa, ou com nome acessível via `label`; tamanho e inclinação pelo `className`). A vitrine `/design`, só em desenvolvimento, mostra todos.
+- **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label`, `Money` (centavos, com `sign` e `tone`) `CoinIcon` (a moeda com cifrão; decorativa, ou com nome acessível via `label`; tamanho e inclinação pelo `className`) e `Dialog` (modal). A vitrine `/design`, só em desenvolvimento, mostra todos.
+- **Modal é o `Dialog`** (`<dialog>` nativo com `showModal()`): o navegador deixa o fundo inerte, fecha no Esc e devolve o foco a quem abriu. Feche pelo `open={false}` (que chama `close()`), nunca desmontando o diálogo aberto, senão o foco não volta. No celular ele ocupa a tela inteira, com o cabeçalho "Cancelar · título · ação" do `MobileNovaTransacao.dc.html`. Confirmação de ação destrutiva é um passo dentro do próprio modal, nunca o `confirm()` do navegador.
 
 ## Estrutura
 
@@ -55,7 +56,13 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - O `QueryProvider` fica no layout raiz. O usuário atual vem de `useCurrentUser()` (`shared/hooks`); componente que usa hook de dados é cliente (`'use client'`) e, nos testes, o hook é trocado por `vi.mock`.
 - **Recurso por id que a API responde 404** (inexistente ou de outro usuário) mostra a tela 404: chame `notFoundOn404(error)` (`shared/lib/not-found.ts`) no corpo do componente, logo após o hook, nunca num `useEffect` ou `try/catch`. Outros erros seguem para o estado de erro da tela. O `QueryClient` (`createQueryClient`) não tenta de novo em 404.
 - Toda mutação invalida as queries que ela afeta (criar uma transação muda saldo, orçamento e dashboard).
-- Formulários validam com zod em `schemas/`, com as mesmas regras da API. Cada schema fica num arquivo `<nome>.schema.ts` só dele; componentes e hooks importam o schema.
+- Formulários validam com zod em `schemas/`, com as mesmas regras da API. Cada schema fica num arquivo `<nome>.schema.ts` só dele; componentes e hooks importam o schema. Limites e mensagens vêm das constantes de `@repo/shared`, as mesmas da API; um erro que só a API detecta (409 de nome repetido) vira o erro do campo.
+
+## Testes
+
+- Componente estático: `renderToStaticMarkup` no ambiente `node` (o padrão).
+- **Interação** (clicar, digitar, enviar): `// @vitest-environment jsdom` na primeira linha do arquivo, com `@testing-library/react` e `user-event`. O `shared/testing/setup.ts` limpa o DOM entre os testes e simula o `showModal`/`close` do `<dialog>`, que o jsdom não tem (sem inércia nem foco: isso fica para o teste manual).
+- Mocke o módulo de `services/` do domínio (`vi.mock`) e use um `QueryClient` novo por teste, com `retry: false`.
 
 ## Formatação
 

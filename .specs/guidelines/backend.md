@@ -4,7 +4,7 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 
 ## Antes de escrever
 
-- Procure um módulo análogo em `apps/api/src/modules/` e siga o formato dele. Enquanto não houver nenhum, siga este guia: o primeiro módulo criado vira o modelo dos próximos.
+- Procure um módulo análogo em `apps/api/src/modules/` e siga o formato dele. O modelo de módulo de dados é o `modules/accounts` (CRUD com `validate`, filtro por usuário e erros 404/409).
 - **Tudo em inglês**: as tabelas são em inglês (`User`, `Account`, `Category`, `Transaction`, `Budget`), então módulos, funções e arquivos também (`modules/transactions`, `listTransactions`, `createAccount`). Em pt-BR, só comentários e mensagens ao usuário.
 
 ## Módulo
@@ -18,7 +18,8 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 
 - Toda rota de dados é autenticada e o service recebe o id do usuário logado — nunca do corpo ou da query.
 - O id vem de `req.userId`, gravado pelo middleware `currentUser` (até a T08, o usuário de `DEV_USER_EMAIL`). Rota de dados entra no `server.ts` depois dele; só o `/health` fica antes. Nenhum controller ou service busca o usuário por conta própria.
-- Toda consulta filtra por esse usuário, inclusive buscas por id: registro de outro usuário responde `NotFoundError`, como se não existisse.
+- Toda consulta filtra por esse usuário, inclusive buscas por id (`findFirst({ where: { id, userId } })`): registro de outro usuário responde `NotFoundError`, como se não existisse.
+- **Id malformado também é 404**: o schema de `params` usa `z.uuid(<mensagem de não encontrado>)`, e o `validate` responde `NotFoundError` quando os parâmetros falham. Sem isso, o Prisma rejeitaria o uuid com um 500.
 
 ## Dinheiro e datas
 
@@ -43,9 +44,10 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 
 ## Entrada, saída e erros
 
-- Valide a entrada com o middleware `validate` e um schema zod em `<dominio>.schema.ts`.
+- Valide a entrada com o middleware `validate({ body, params })` (`shared/middlewares/validate.ts`) e um schema zod em `<dominio>.schema.ts`. Corpo inválido vira `ValidationError` (400) com a mensagem do primeiro campo; o valor validado substitui `req.body`/`req.params` (texto com `trim`, campos extras descartados, então um `userId` no corpo nunca chega ao service).
+- **Regra que o web também valida** (limites, tipos, mensagens) fica em constantes de `@repo/shared` (ex.: `accounts.ts`); cada app monta o próprio schema com elas.
 - **Schema zod mora num arquivo `.schema.ts` só dele**, também fora dos módulos (`shared/config/env.schema.ts`). Quem valida importa o schema; o teste do schema é o `.schema.spec.ts` ao lado.
 - Paginação e ordenação ficam num helper único em `shared/`. Crie no primeiro uso; depois, não reimplemente.
-- Erros: lance as classes de `shared/errors/http-error.ts` (hoje a base `HttpError(status, message)`; `NotFoundError`, `ConflictError`, `ValidationError`… estendem ela quando surgir o primeiro uso). O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
+- Erros: lance as classes de `shared/errors/http-error.ts` — `ValidationError` (400), `NotFoundError` (404) e `ConflictError` (409, ex.: nome repetido, exclusão bloqueada), sobre a base `HttpError(status, message)`; status novo ganha classe nova no mesmo arquivo. O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
 - Teste de rota sobe o servidor real com `startTestServer({ devUserEmail })` (`shared/testing/test-server.ts`) e chama com `fetch`; o usuário é criado pelo teste.
 - Mudar rota, payload ou código de erro é mudança de contrato: precisa estar no plano e ter autorização.
