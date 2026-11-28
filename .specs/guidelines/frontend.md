@@ -24,8 +24,13 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 
 ## Identidade visual
 
-- Fontes: **Archivo** 700/800 (logo e títulos), **Space Grotesk** 400/500 (textos) e **IBM Plex Mono** 400/500 (rótulos e números). Cores e tamanhos vêm do artboard — não invente tons novos.
-- Cores e fontes são tokens definidos em um lugar só em `src/shared` (issue T03); componentes usam os tokens, não hex soltos.
+- Fontes: **Archivo** 700/800 (logo e títulos), **Space Grotesk** 400/500 (textos) e **IBM Plex Mono** 400/500 (rótulos e números), carregadas por `next/font` em `src/shared/styles/fonts.ts`. Cores e tamanhos vêm do artboard — não invente tons novos.
+- **Tailwind v4.** Cores, fontes e estilos de texto são tokens no `@theme` de `src/shared/styles/globals.css`, o único arquivo do web com hex. Componentes usam as classes (`bg-ink`, `text-muted`, `border-line`); o teste `theme.spec.ts` falha se achar hex em outro lugar. A paleta padrão do Tailwind, as sombras e os cantos arredondados estão desligados.
+- **Estilos de texto** são utilitários próprios: `type-page-title`, `type-section-title`, `type-figure` (o tamanho vem da tela, com `text-[…]`), `type-body`, `type-label`, `type-data` (13px) e `type-note` (12px). Foco visível é `focus-ring`.
+- **Valor arbitrário** (`h-[…]`, `text-[…]`) só para medida que não cabe na escala de 4px (que aceita frações: 42px = `h-10.5`). Nunca para cor.
+- **Cor de categoria é dado:** a tela pinta a amostra com a cor gravada, por `style={{ backgroundColor }}`. As opções ficam em `CATEGORY_COLORS`, de `@repo/shared`.
+- **Contraste:** todo texto fica em 4,5:1 ou mais. Os pares permitidos estão no `theme.spec.ts`. Ficam abaixo, e portanto proibidos para texto: Cinza de apoio sobre Superfície ativa (4,50 arredondado, 4,496 de fato), Positivo e Atenção sobre Superfície.
+- **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label` e `Money` (centavos, com `sign` e `tone`). A vitrine `/design`, só em desenvolvimento, mostra todos.
 
 ## Estrutura
 
