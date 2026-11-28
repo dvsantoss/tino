@@ -38,6 +38,14 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - A lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}`. O que é usado por mais de um domínio vai para `src/shared`.
 - Antes de criar um componente, procure um equivalente em `src/shared` e no domínio.
 
+## Moldura e navegação
+
+- **Toda tela autenticada fica em `src/app/(app)/`**, cujo `layout.tsx` monta o `AppShell` (`shared/components/layout`): rail a partir de 768px (`md`), tab bar abaixo disso e o `<main id="main-content">`. Nenhuma tela repete a navegação.
+- **A topbar é da página:** cada tela renderiza `<Topbar title="…" actions={…} />` no topo do conteúdo, com as próprias ações. `mobileBrand` troca o título pela marca no celular (só a Visão geral).
+- **Rotas em pt-BR, sem acento** (`/transacoes`, `/orcamentos`), porque aparecem para o usuário; o código continua em inglês. Seção nova entra em `NAV_ITEMS` (`shared/utils/navigation.ts`), e o item ativo vem de `getActiveSection`, que também vale para as subrotas.
+- **Título da aba:** a página exporta `metadata = { title: 'Contas' }`, e o layout raiz completa com " · tino". Não escreva o sufixo à mão.
+- **Altura da tab bar** fica só em `--tab-bar-height` (`globals.css`). Algo fixo no rodapé do celular deve usar essa variável para não ficar atrás da tab bar.
+
 ## Dados
 
 - `services/` chama a API pelo `shared/lib/api.ts`; `hooks/` envolve os services com TanStack Query. Componentes não chamam o axios direto.
