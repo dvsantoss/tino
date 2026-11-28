@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { ShowcaseSection } from '@/domains/design/components/ShowcaseSection';
 import { Button } from '@/shared/components/Button';
+import { CoinIcon } from '@/shared/components/CoinIcon';
 import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
 import { Money } from '@/shared/components/Money';
@@ -98,6 +99,14 @@ export function ComponentsSection() {
               className="focus-ring h-10.5 max-w-[293px] border border-line bg-paper px-3"
               placeholder="O foco vem para cá"
             />
+          </div>
+        </Group>
+
+        <Group title="CoinIcon">
+          <div className="flex flex-wrap items-end gap-6">
+            <CoinIcon className="size-30 -rotate-12" />
+            <CoinIcon className="size-16" label="Moeda com cifrão" />
+            <CoinIcon className="size-8" />
           </div>
         </Group>
 

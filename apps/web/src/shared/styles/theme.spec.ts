@@ -22,6 +22,8 @@ const SPEC_COLORS = {
   surface: '#E8E6E0',
   'surface-active': '#E2DFD7',
   caution: '#9A5B0B',
+  // Só desenho (miolo da moeda): fica fora dos pares de texto
+  hatch: '#A39E92',
 } as const;
 
 type ColorToken = keyof typeof SPEC_COLORS;
