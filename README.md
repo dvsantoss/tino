@@ -8,10 +8,10 @@ Gestão financeira pessoal, minimalista e com foco em dashboards.
 
 Monorepo com pnpm workspaces, todo em TypeScript:
 
-- `apps/web` — Next.js + TanStack Query
+- `apps/web` — Next.js + Tailwind CSS + TanStack Query
 - `apps/api` — Express + Zod
 - `packages/database` — `@repo/database`: PostgreSQL + Prisma (schema, migrations, seed)
-- `packages/shared` — `@repo/shared`: helpers de dinheiro, datas e períodos usados por web e API
+- `packages/shared` — `@repo/shared`: helpers de dinheiro, datas e períodos e a paleta de categorias, usados por web, API e seed
 
 ## Como rodar
 

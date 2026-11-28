@@ -1,3 +1,4 @@
+export * from './category-colors.ts';
 export * from './date-format.ts';
 export * from './dates.ts';
 export * from './money.ts';

@@ -12,18 +12,18 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **Base** — o que usamos desde o início:
 
-| Camada    | Tecnologia                                       |
-| --------- | ------------------------------------------------ |
-| Monorepo  | pnpm workspaces · TypeScript                     |
-| API       | Express 5 · zod · JWT                            |
-| Web       | Next 16 (App Router) · TanStack Query · axios    |
-| Banco     | PostgreSQL · Prisma                              |
-| Build     | tsdown (API) · `next build` (web)                |
-| Qualidade | ESLint · Prettier · Vitest · husky + lint-staged |
+| Camada    | Tecnologia                                                  |
+| --------- | ----------------------------------------------------------- |
+| Monorepo  | pnpm workspaces · TypeScript                                |
+| API       | Express 5 · zod · JWT                                       |
+| Web       | Next 16 (App Router) · Tailwind v4 · TanStack Query · axios |
+| Banco     | PostgreSQL · Prisma                                         |
+| Build     | tsdown (API) · `next build` (web)                           |
+| Qualidade | ESLint · Prettier · Vitest · husky + lint-staged            |
 
 **Versões travadas de propósito:** TypeScript fica na 6.0 enquanto o `typescript-eslint` não aceitar a 7. As versões compartilhadas (`typescript`, `@types/node`, `vitest`) ficam no `catalog:` do `pnpm-workspace.yaml`; nos apps, use `"catalog:"`.
 
-**A definir na M0** — necessários, mas ainda sem escolha: biblioteca de estilos (Tailwind, CSS Modules…), hash de senha. Os componentes de UI são próprios, feitos a partir do design (T03).
+**A definir na M0** — necessário, mas ainda sem escolha: hash de senha. Os componentes de UI são próprios, feitos a partir do design, em `src/shared/components` (T03).
 
 **Candidatas para o futuro** — só entram quando uma feature precisar, com a necessidade justificada no `plan.md` e a autorização "Nova dependência" marcada:
 
@@ -40,7 +40,7 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas; a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
 
-**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). `@repo/shared` tem os helpers de dinheiro, datas e períodos usados por web, API e seed; seus imports internos levam extensão `.ts` (o Turbopack não traduz `.js` para `.ts`). `@repo/database` tem o banco (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
+**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). `@repo/shared` tem os helpers de dinheiro, datas e períodos e a paleta de categorias (`CATEGORY_COLORS`), usados por web, API e seed; seus imports internos levam extensão `.ts` (o Turbopack não traduz `.js` para `.ts`). `@repo/database` tem o banco (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
 
 ## Regras do domínio
 

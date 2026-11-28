@@ -1,5 +1,7 @@
 // Dados de exemplo tirados das telas do design (Finanças Pessoais — Telas)
 
+import { CATEGORY_COLORS } from '@repo/shared';
+
 export const SEED_USER = {
   name: 'Davi',
   email: 'davi@tino.local',
@@ -21,33 +23,26 @@ export const ACCOUNTS: Record<
   card: { name: 'Cartão principal', type: 'CREDIT_CARD', finalBalance: -128490 },
 };
 
-export const COLORS = {
-  housing: '#6E7FD9',
-  food: '#E0A44A',
-  transport: '#4FA3C7',
-  leisure: '#D9779C',
-  health: '#9B85D6',
-  subscriptions: '#4FB3A2',
-  other: '#A3A39E',
-  income: '#17794A',
-} as const;
-
 // Subcategorias herdam a cor da categoria-pai
 export const EXPENSE_CATEGORIES: { name: string; color: string; children?: string[] }[] = [
-  { name: 'Moradia', color: COLORS.housing },
-  { name: 'Alimentação', color: COLORS.food, children: ['Mercado', 'Restaurantes', 'Delivery'] },
-  { name: 'Transporte', color: COLORS.transport },
-  { name: 'Lazer', color: COLORS.leisure, children: ['Shows e eventos'] },
-  { name: 'Saúde', color: COLORS.health },
-  { name: 'Assinaturas', color: COLORS.subscriptions },
-  { name: 'Outros', color: COLORS.other },
+  { name: 'Moradia', color: CATEGORY_COLORS.housing },
+  {
+    name: 'Alimentação',
+    color: CATEGORY_COLORS.food,
+    children: ['Mercado', 'Restaurantes', 'Delivery'],
+  },
+  { name: 'Transporte', color: CATEGORY_COLORS.transport },
+  { name: 'Lazer', color: CATEGORY_COLORS.leisure, children: ['Shows e eventos'] },
+  { name: 'Saúde', color: CATEGORY_COLORS.health },
+  { name: 'Assinaturas', color: CATEGORY_COLORS.subscriptions },
+  { name: 'Outros', color: CATEGORY_COLORS.other },
 ];
 
 export const INCOME_CATEGORIES: { name: string; color: string }[] = [
-  { name: 'Salário', color: COLORS.income },
-  { name: 'Freelas', color: COLORS.income },
-  { name: 'Reembolso', color: COLORS.income },
-  { name: 'Outras receitas', color: COLORS.other },
+  { name: 'Salário', color: CATEGORY_COLORS.income },
+  { name: 'Freelas', color: CATEGORY_COLORS.income },
+  { name: 'Reembolso', color: CATEGORY_COLORS.income },
+  { name: 'Outras receitas', color: CATEGORY_COLORS.other },
 ];
 
 // Orçamentos vigentes desde o primeiro mês do histórico
