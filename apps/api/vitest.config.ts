@@ -16,7 +16,8 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.spec.ts'],
-    env: { DATABASE_URL: testDatabaseUrl },
+    // DEV_USER_EMAIL fixo só para o env validar; os testes passam o e-mail dos próprios usuários
+    env: { DATABASE_URL: testDatabaseUrl, DEV_USER_EMAIL: 'dev@test.local' },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

@@ -1,9 +1,15 @@
+'use client';
+
 import type { ReactNode } from 'react';
 
-import { NavRail, type ShellUser } from '@/shared/components/layout/NavRail';
+import { NavRail } from '@/shared/components/layout/NavRail';
 import { TabBar } from '@/shared/components/layout/TabBar';
+import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 
-export function AppShell({ user, children }: { user?: ShellUser; children: ReactNode }) {
+export function AppShell({ children }: { children: ReactNode }) {
+  // Sem dado (carregando ou erro), o rail fica sem avatar
+  const { data: user } = useCurrentUser();
+
   return (
     <div className="flex min-h-dvh">
       <a

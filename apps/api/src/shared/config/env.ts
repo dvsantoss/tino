@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(3333),
-  DATABASE_URL: z.url(),
-});
+import { envSchema, type Env } from '@shared/config/env.schema.js';
 
 const parsed = envSchema.safeParse(process.env);
 
@@ -12,4 +9,4 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env: Env = parsed.data;

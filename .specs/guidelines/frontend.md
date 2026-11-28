@@ -49,8 +49,10 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 ## Dados
 
 - `services/` chama a API pelo `shared/lib/api.ts`; `hooks/` envolve os services com TanStack Query. Componentes não chamam o axios direto.
+- O `api.ts` usa `baseURL: '/api'`: o `rewrites` do `next.config.ts` repassa para a API (`API_URL`), então o navegador só fala com o web e não há CORS. Caminhos nos services são os da API (`api.get('/me')`).
+- O `QueryProvider` fica no layout raiz. O usuário atual vem de `useCurrentUser()` (`shared/hooks`); componente que usa hook de dados é cliente (`'use client'`) e, nos testes, o hook é trocado por `vi.mock`.
 - Toda mutação invalida as queries que ela afeta (criar uma transação muda saldo, orçamento e dashboard).
-- Formulários validam com zod em `schemas/`, com as mesmas regras da API.
+- Formulários validam com zod em `schemas/`, com as mesmas regras da API. Cada schema fica num arquivo `<nome>.schema.ts` só dele; componentes e hooks importam o schema.
 
 ## Formatação
 
