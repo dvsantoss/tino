@@ -30,7 +30,8 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Valor arbitrário** (`h-[…]`, `text-[…]`) só para medida que não cabe na escala de 4px (que aceita frações: 42px = `h-10.5`). Nunca para cor.
 - **Cor de categoria é dado:** a tela pinta a amostra com a cor gravada, por `style={{ backgroundColor }}`. As opções ficam em `CATEGORY_COLORS`, de `@repo/shared`.
 - **Contraste:** todo texto fica em 4,5:1 ou mais. Os pares permitidos estão no `theme.spec.ts`. Ficam abaixo, e portanto proibidos para texto: Cinza de apoio sobre Superfície ativa (4,50 arredondado, 4,496 de fato), Positivo e Atenção sobre Superfície.
-- **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label` e `Money` (centavos, com `sign` e `tone`). A vitrine `/design`, só em desenvolvimento, mostra todos.
+- **Hachura (`hatch`) é só desenho** (o miolo da moeda), nunca texto: fica abaixo de 4,5:1 sobre Papel.
+- **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label`, `Money` (centavos, com `sign` e `tone`) e `CoinIcon` (a moeda com cifrão; decorativa, ou com nome acessível via `label`; tamanho e inclinação pelo `className`). A vitrine `/design`, só em desenvolvimento, mostra todos.
 
 ## Estrutura
 
@@ -44,6 +45,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **A topbar é da página:** cada tela renderiza `<Topbar title="…" actions={…} />` no topo do conteúdo, com as próprias ações. `mobileBrand` troca o título pela marca no celular (só a Visão geral).
 - **Rotas em pt-BR, sem acento** (`/transacoes`, `/orcamentos`), porque aparecem para o usuário; o código continua em inglês. Seção nova entra em `NAV_ITEMS` (`shared/utils/navigation.ts`), e o item ativo vem de `getActiveSection`, que também vale para as subrotas.
 - **Título da aba:** a página exporta `metadata = { title: 'Contas' }`, e o layout raiz completa com " · tino". Não escreva o sufixo à mão.
+- **A 404 fica fora da moldura:** `app/not-found.tsx` (tela em `shared/components/NotFoundScreen.tsx`) atende as URLs que não existem e todo `notFound()` lançado abaixo dele, trocando inclusive a moldura de `(app)`.
 - **Altura da tab bar** fica só em `--tab-bar-height` (`globals.css`). Algo fixo no rodapé do celular deve usar essa variável para não ficar atrás da tab bar.
 
 ## Dados
@@ -51,6 +53,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - `services/` chama a API pelo `shared/lib/api.ts`; `hooks/` envolve os services com TanStack Query. Componentes não chamam o axios direto.
 - O `api.ts` usa `baseURL: '/api'`: o `rewrites` do `next.config.ts` repassa para a API (`API_URL`), então o navegador só fala com o web e não há CORS. Caminhos nos services são os da API (`api.get('/me')`).
 - O `QueryProvider` fica no layout raiz. O usuário atual vem de `useCurrentUser()` (`shared/hooks`); componente que usa hook de dados é cliente (`'use client'`) e, nos testes, o hook é trocado por `vi.mock`.
+- **Recurso por id que a API responde 404** (inexistente ou de outro usuário) mostra a tela 404: chame `notFoundOn404(error)` (`shared/lib/not-found.ts`) no corpo do componente, logo após o hook, nunca num `useEffect` ou `try/catch`. Outros erros seguem para o estado de erro da tela. O `QueryClient` (`createQueryClient`) não tenta de novo em 404.
 - Toda mutação invalida as queries que ela afeta (criar uma transação muda saldo, orçamento e dashboard).
 - Formulários validam com zod em `schemas/`, com as mesmas regras da API. Cada schema fica num arquivo `<nome>.schema.ts` só dele; componentes e hooks importam o schema.
 

@@ -20,6 +20,7 @@
   --color-surface: #e8e6e0; /* Superfície */
   --color-surface-active: #e2dfd7; /* Superfície ativa */
   --color-caution: #9a5b0b; /* Atenção */
+  --color-hatch: #a39e92; /* Hachura: só desenho, nunca texto (abaixo de 4,5:1) */
 }
 
 /* inline: as variáveis do next/font só existem no <html>, então a classe referencia, não copia */
