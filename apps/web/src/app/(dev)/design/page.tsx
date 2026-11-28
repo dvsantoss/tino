@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { DesignShowcase } from '@/domains/design/components/DesignShowcase';
 
 export const metadata: Metadata = {
-  title: 'Design · tino',
+  title: 'Design',
 };
 
 export default function DesignPage() {

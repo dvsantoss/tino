@@ -2,7 +2,7 @@
 
 Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
 
-> O esqueleto do monorepo já existe (web, API com `GET /health` o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+> O esqueleto do monorepo já existe (web com a moldura de navegação e páginas vazias, API com `GET /health`, o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
 
 ## Como trabalhamos (SDD)
 
@@ -38,7 +38,7 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **apps/api** — Express 5 + TypeScript ESM. `index.ts` (boot) → `server.ts` (monta routers) → `src/modules/<dominio>/`. Cada módulo segue `*.routes.ts` → `*.controller.ts` → `*.service.ts`, com `*.schema.ts` (zod) e testes `*.spec.ts` colocados ao lado do arquivo testado. Imports usam os aliases `@modules/*` e `@shared/*` **com extensão `.js`** (nodenext).
 
-**apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas; a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
+**apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas (o `layout.tsx` de `(app)` monta a moldura: rail, tab bar e `<main>`; cada página põe a própria `Topbar`; rotas em pt-BR, como `/transacoes`); a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
 
 **packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). `@repo/shared` tem os helpers de dinheiro, datas e períodos e a paleta de categorias (`CATEGORY_COLORS`), usados por web, API e seed; seus imports internos levam extensão `.ts` (o Turbopack não traduz `.js` para `.ts`). `@repo/database` tem o banco (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
 

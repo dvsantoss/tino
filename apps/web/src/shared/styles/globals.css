@@ -93,6 +93,13 @@
 }
 
 @layer base {
+  :root {
+    /* Tab bar: 22px do design ou a área do gesto do iPhone, o que for maior */
+    --tab-bar-bottom-padding: max(22px, env(safe-area-inset-bottom));
+    /* Borda 1px + respiro 8px + item 52px; o conteúdo reserva essa altura para não ficar atrás */
+    --tab-bar-height: calc(61px + var(--tab-bar-bottom-padding));
+  }
+
   body {
     background-color: var(--color-paper);
     color: var(--color-ink);
