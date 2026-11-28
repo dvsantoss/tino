@@ -17,6 +17,7 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 ## Dados do usuário
 
 - Toda rota de dados é autenticada e o service recebe o id do usuário logado — nunca do corpo ou da query.
+- O id vem de `req.userId`, gravado pelo middleware `currentUser` (até a T08, o usuário de `DEV_USER_EMAIL`). Rota de dados entra no `server.ts` depois dele; só o `/health` fica antes. Nenhum controller ou service busca o usuário por conta própria.
 - Toda consulta filtra por esse usuário, inclusive buscas por id: registro de outro usuário responde `NotFoundError`, como se não existisse.
 
 ## Dinheiro e datas
@@ -43,6 +44,8 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 ## Entrada, saída e erros
 
 - Valide a entrada com o middleware `validate` e um schema zod em `<dominio>.schema.ts`.
+- **Schema zod mora num arquivo `.schema.ts` só dele**, também fora dos módulos (`shared/config/env.schema.ts`). Quem valida importa o schema; o teste do schema é o `.schema.spec.ts` ao lado.
 - Paginação e ordenação ficam num helper único em `shared/`. Crie no primeiro uso; depois, não reimplemente.
-- Erros: lance as classes de `shared/errors/http-error.ts` (`NotFoundError`, `ConflictError`, `ValidationError`…). Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
+- Erros: lance as classes de `shared/errors/http-error.ts` (hoje a base `HttpError(status, message)`; `NotFoundError`, `ConflictError`, `ValidationError`… estendem ela quando surgir o primeiro uso). O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
+- Teste de rota sobe o servidor real com `startTestServer({ devUserEmail })` (`shared/testing/test-server.ts`) e chama com `fetch`; o usuário é criado pelo teste.
 - Mudar rota, payload ou código de erro é mudança de contrato: precisa estar no plano e ter autorização.

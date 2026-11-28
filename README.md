@@ -39,6 +39,17 @@ pnpm dev                                                   # sobe web e API junt
 | Web | http://localhost:3000                                               |
 | API | http://localhost:3333 (saúde: `GET /health` → `{ "status": "ok" }`) |
 
+### Usuário de desenvolvimento
+
+Enquanto não há login (M4), a API trata como "usuário atual" o dono do e-mail em `DEV_USER_EMAIL` (`apps/api/.env`; o `.env.example` já traz o do seed, `davi@tino.local`). Tudo o que a API lê ou grava é desse usuário, e `GET /me` devolve `{ id, name, email }` dele, que o rail mostra no avatar.
+
+- Sem a variável, ou com um valor que não é e-mail, a API não sobe e diz qual variável está errada.
+- Se o usuário não existir no banco, as rotas de dados respondem 500 com "Usuário de desenvolvimento … não encontrado. Rode pnpm db:seed."; o `GET /health` continua respondendo.
+- Com `NODE_ENV=production`, a API se recusa a subir: sem login, ela não roda em produção.
+- O usuário sai na T08 (sessão e proteção de rotas), que troca esse middleware pela sessão e remove `DEV_USER_EMAIL`.
+
+O web chama a API por `/api/*`, que o Next repassa para `API_URL` (padrão `http://localhost:3333`). Para apontar para outra API, defina `API_URL` ao subir o web; trocar o valor exige reiniciar o `pnpm dev`.
+
 ### Scripts da raiz
 
 | Script              | O que faz                                              |
@@ -73,10 +84,10 @@ Antes de cada commit, o hook de pré-commit roda ESLint e Prettier nos arquivos 
 O planejamento está nas [issues](https://github.com/dvsantoss/tino/issues), organizado por [milestones](https://github.com/dvsantoss/tino/milestones):
 
 - **M0** · Fundação
-- **M1** · Autenticação
-- **M2** · Contas
-- **M3** · Categorias
-- **M4** · Transações
+- **M1** · Contas
+- **M2** · Categorias
+- **M3** · Transações
+- **M4** · Autenticação (até lá, a API usa o usuário de desenvolvimento do seed)
 - **M5** · Orçamentos
 - **M6** · Dashboard
 
