@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 import {
   AccountFormDialog,
   type AccountFormTarget,
 } from '@/domains/accounts/components/AccountFormDialog';
 import { AccountGroups } from '@/domains/accounts/components/AccountGroups';
+import { AccountsEmptyState } from '@/domains/accounts/components/AccountsEmptyState';
 import { ArchivedAccounts } from '@/domains/accounts/components/ArchivedAccounts';
+import { AssetComposition } from '@/domains/accounts/components/AssetComposition';
+import { NetWorthSummary } from '@/domains/accounts/components/NetWorthSummary';
 import { useUpdateAccount } from '@/domains/accounts/hooks/useAccountMutations';
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
 import type { Account } from '@/domains/accounts/services/accounts';
@@ -46,33 +49,31 @@ export function AccountsScreen() {
     <>
       <Topbar title="Contas" actions={newAccountButton} />
 
-      <section aria-label="Lista de contas" className="px-5 pt-2 pb-7 md:px-8">
-        {accounts.isPending && (
-          <p role="status" className="type-body pt-5.5 text-muted">
-            Carregando contas…
-          </p>
-        )}
+      {accounts.isPending && (
+        <p role="status" className="type-body px-5 pt-7.5 text-muted md:px-8">
+          Carregando contas…
+        </p>
+      )}
 
-        {accounts.isError && (
-          <div role="alert" className="flex flex-col items-start gap-3 pt-5.5">
-            <p className="type-body">Não foi possível carregar as contas.</p>
-            <Button onClick={() => void accounts.refetch()}>Tentar de novo</Button>
-          </div>
-        )}
+      {accounts.isError && (
+        <div role="alert" className="flex flex-col items-start gap-3 px-5 pt-7.5 md:px-8">
+          <p className="type-body">Não foi possível carregar as contas.</p>
+          <Button onClick={() => void accounts.refetch()}>Tentar de novo</Button>
+        </div>
+      )}
 
-        {accounts.isSuccess && (
-          <AccountsList
-            accounts={accounts.data}
-            newAccountButton={newAccountButton}
-            onSelect={selectAccount}
-            onUnarchive={(account) =>
-              unarchive.mutate({ id: account.id, payload: { archived: false } })
-            }
-            unarchivePending={unarchive.isPending}
-            unarchiveError={unarchive.isError}
-          />
-        )}
-      </section>
+      {accounts.isSuccess && (
+        <AccountsContent
+          accounts={accounts.data}
+          onCreate={() => openForm({ mode: 'create' })}
+          onSelect={selectAccount}
+          onUnarchive={(account) =>
+            unarchive.mutate({ id: account.id, payload: { archived: false } })
+          }
+          unarchivePending={unarchive.isPending}
+          unarchiveError={unarchive.isError}
+        />
+      )}
 
       <AccountFormDialog
         open={form.open}
@@ -84,47 +85,64 @@ export function AccountsScreen() {
   );
 }
 
-type AccountsListProps = {
+type AccountsContentProps = {
   accounts: Account[];
-  newAccountButton: ReactNode;
+  onCreate: () => void;
   onSelect: (account: Account) => void;
   onUnarchive: (account: Account) => void;
   unarchivePending: boolean;
   unarchiveError: boolean;
 };
 
-function AccountsList({
+function AccountsContent({
   accounts,
-  newAccountButton,
+  onCreate,
   onSelect,
   onUnarchive,
   unarchivePending,
   unarchiveError,
-}: AccountsListProps) {
+}: AccountsContentProps) {
   const groups = groupActiveAccounts(accounts);
   const archived = accounts.filter((account) => account.archived);
 
+  const archivedSection = archived.length > 0 && (
+    <ArchivedAccounts
+      accounts={archived}
+      onSelect={onSelect}
+      onUnarchive={onUnarchive}
+      pending={unarchivePending}
+      error={unarchiveError}
+    />
+  );
+
+  if (groups.length === 0) {
+    return (
+      <>
+        <AccountsEmptyState onCreate={onCreate} />
+        <section aria-label="Lista de contas" className="px-5 pb-7 md:px-8">
+          {archivedSection}
+        </section>
+      </>
+    );
+  }
+
   return (
     <>
-      {groups.length > 0 ? (
-        <AccountGroups groups={groups} onSelect={onSelect} />
-      ) : (
-        // Estado vazio simples; o do design entra na T11
-        <div className="flex flex-col items-start gap-3 pt-5.5">
-          <p className="type-body">Nenhuma conta cadastrada ainda.</p>
-          {newAccountButton}
-        </div>
-      )}
+      <NetWorthSummary accounts={accounts} />
 
-      {archived.length > 0 && (
-        <ArchivedAccounts
-          accounts={archived}
-          onSelect={onSelect}
-          onUnarchive={onUnarchive}
-          pending={unarchivePending}
-          error={unarchiveError}
-        />
-      )}
+      <div className="flex flex-wrap gap-px bg-line">
+        <section
+          aria-label="Lista de contas"
+          className="flex-[2_1_620px] bg-paper px-5 pt-2 pb-7 md:px-8"
+        >
+          <AccountGroups groups={groups} onSelect={onSelect} />
+          {archivedSection}
+        </section>
+
+        <aside className="flex-[1_1_340px] bg-paper px-5 pt-7.5 pb-7 md:px-8">
+          <AssetComposition accounts={accounts} />
+        </aside>
+      </div>
     </>
   );
 }

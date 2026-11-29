@@ -29,6 +29,8 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Estilos de texto** são utilitários próprios: `type-page-title`, `type-section-title`, `type-figure` (o tamanho vem da tela, com `text-[…]`), `type-body`, `type-label`, `type-data` (13px) e `type-note` (12px). Foco visível é `focus-ring`.
 - **Valor arbitrário** (`h-[…]`, `text-[…]`) só para medida que não cabe na escala de 4px (que aceita frações: 42px = `h-10.5`). Nunca para cor.
 - **Cor de categoria é dado:** a tela pinta a amostra com a cor gravada, por `style={{ backgroundColor }}`. As opções ficam em `CATEGORY_COLORS`, de `@repo/shared`.
+- **Largura de dado também vai em `style`** (a faixa da composição dos ativos, em `style={{ width }}`); a cor da faixa continua em classe.
+- **Mini-gráfico é SVG próprio** (`Sparkline`, um `<path>` calculado por função pura), sem biblioteca. A biblioteca de gráficos só entra para gráficos de verdade (ECharts, na T21).
 - **Contraste:** todo texto fica em 4,5:1 ou mais. Os pares permitidos estão no `theme.spec.ts`. Ficam abaixo, e portanto proibidos para texto: Cinza de apoio sobre Superfície ativa (4,50 arredondado, 4,496 de fato), Positivo e Atenção sobre Superfície.
 - **Hachura (`hatch`) é só desenho** (o miolo da moeda), nunca texto: fica abaixo de 4,5:1 sobre Papel.
 - **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px, `icon`), `Input` e `Select` (com `label` e `error`), `Label`, `Money` (centavos, com `sign` e `tone`) `CoinIcon` (a moeda com cifrão; decorativa, ou com nome acessível via `label`; tamanho e inclinação pelo `className`) e `Dialog` (modal). A vitrine `/design`, só em desenvolvimento, mostra todos.

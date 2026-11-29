@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ACCOUNT_MESSAGES } from '@repo/shared';
+import { ACCOUNT_MESSAGES, addMonths, today } from '@repo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,6 +24,9 @@ const CHECKING: Account = {
   type: 'CHECKING',
   initialBalance: 624030,
   archived: false,
+  balance: 624030,
+  balanceHistory: [624030, 624030, 624030, 624030, 624030, 624030, 624030],
+  lastTransactionDate: today(),
 };
 const CARD: Account = {
   id: 'card',
@@ -31,6 +34,9 @@ const CARD: Account = {
   type: 'CREDIT_CARD',
   initialBalance: -128490,
   archived: false,
+  balance: -128490,
+  balanceHistory: [-128490, -128490, -128490, -128490, -128490, -128490, -128490],
+  lastTransactionDate: null,
 };
 const OLD: Account = {
   id: 'old',
@@ -38,6 +44,9 @@ const OLD: Account = {
   type: 'SAVINGS',
   initialBalance: 0,
   archived: true,
+  balance: 0,
+  balanceHistory: [0, 0, 0, 0, 0, 0, 0],
+  lastTransactionDate: null,
 };
 
 function apiError(status: number): AxiosError {
@@ -86,7 +95,7 @@ describe('AccountsScreen', () => {
     service.listAccounts.mockResolvedValue([]);
     renderScreen();
 
-    expect(await screen.findByText('Nenhuma conta cadastrada ainda.')).toBeTruthy();
+    expect(await screen.findByText('Nenhuma conta por aqui')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Nova conta' })).toHaveLength(2);
   });
 
@@ -95,9 +104,11 @@ describe('AccountsScreen', () => {
 
     const headings = await screen.findAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
+      'Patrimônio líquido',
       'Contas bancárias',
       'Cartões de crédito',
       'Arquivadas (1)',
+      'Composição dos ativos',
     ]);
     const list = within(screen.getByRole('region', { name: 'Lista de contas' }));
     expect(list.getByText('Cartão de crédito')).toBeTruthy();
@@ -219,5 +230,145 @@ describe('AccountsScreen', () => {
     await waitFor(() =>
       expect(service.updateAccount).toHaveBeenCalledWith('old', { archived: false }),
     );
+  });
+
+  describe('números da tela', () => {
+    const text = (element: HTMLElement) => (element.textContent ?? '').replaceAll('\u00a0', ' ');
+    const withBalance = (account: Account, balance: number, overrides: Partial<Account> = {}) => ({
+      ...account,
+      balance,
+      balanceHistory: [balance, balance, balance, balance, balance, balance, balance],
+      ...overrides,
+    });
+    const EXAMPLE: Account[] = [
+      withBalance(CHECKING, 624030),
+      withBalance({ ...CHECKING, id: 'digital', name: 'Conta digital' }, 100000),
+      withBalance({ ...CHECKING, id: 'reserve', name: 'Reserva', type: 'SAVINGS' }, 1085000),
+      withBalance({ ...CHECKING, id: 'cash', name: 'Carteira', type: 'CASH' }, 34025),
+      CARD,
+    ];
+
+    it('mostra patrimônio, ativos e passivos do exemplo', async () => {
+      service.listAccounts.mockResolvedValue(EXAMPLE);
+      renderScreen();
+
+      const summary = await screen.findByRole('region', { name: 'Patrimônio' });
+      expect(text(summary)).toContain('R$17.145,65');
+      expect(text(summary)).toContain('Ativos');
+      expect(text(summary)).toContain('R$ 18.430,55');
+      expect(text(summary)).toContain('R$ 1.284,90');
+    });
+
+    it('patrimônio negativo leva "−" e a cor de Alerta', async () => {
+      service.listAccounts.mockResolvedValue([CARD]);
+      renderScreen();
+
+      const summary = await screen.findByRole('region', { name: 'Patrimônio' });
+      expect(text(summary)).toContain('−R$');
+      expect(text(summary)).toContain('1.284,90');
+      expect(summary.querySelector('.text-alert')).not.toBeNull();
+    });
+
+    it('mostra o total de cada grupo e o saldo de cada conta', async () => {
+      service.listAccounts.mockResolvedValue(EXAMPLE);
+      renderScreen();
+
+      const list = within(await screen.findByRole('region', { name: 'Lista de contas' }));
+      const bank = list
+        .getByRole('heading', { name: 'Contas bancárias' })
+        .closest('div')!.parentElement!;
+      expect(text(bank)).toContain('R$ 7.240,30');
+      const card = list.getByRole('button', { name: 'Editar Cartão principal' });
+      expect(text(card)).toContain('−R$ 1.284,90');
+      expect(card.querySelector('.text-alert')).not.toBeNull();
+      expect(text(card)).toContain('sem transações');
+      expect(text(list.getByRole('button', { name: 'Editar Conta corrente' }))).toContain('hoje');
+    });
+
+    it('o "atualizado" mostra a data da última transação', async () => {
+      service.listAccounts.mockResolvedValue([
+        withBalance(CHECKING, 100, { lastTransactionDate: addMonths(today(), -12) }),
+      ]);
+      renderScreen();
+
+      const row = await screen.findByRole('button', { name: 'Editar Conta corrente' });
+      expect(text(row)).toMatch(/\d{1,2} \p{L}{3} \d{4}/u);
+    });
+
+    it('o mini-gráfico é decorativo', async () => {
+      service.listAccounts.mockResolvedValue(EXAMPLE);
+      renderScreen();
+
+      const row = await screen.findByRole('button', { name: 'Editar Conta corrente' });
+      expect(row.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('a composição tem a barra nomeada e a legenda do exemplo', async () => {
+      service.listAccounts.mockResolvedValue(EXAMPLE);
+      renderScreen();
+
+      const bar = await screen.findByRole('img', { name: 'Distribuição do saldo entre as contas' });
+      expect(bar.children).toHaveLength(4);
+      const panel = within(screen.getByRole('complementary'));
+      expect(panel.getByText('58,9%')).toBeTruthy();
+      expect(panel.getByText('33,9%')).toBeTruthy();
+      expect(panel.getByText('5,4%')).toBeTruthy();
+      expect(panel.getByText('1,8%')).toBeTruthy();
+    });
+
+    it('sem saldo positivo, a composição mostra a mensagem e não a barra', async () => {
+      service.listAccounts.mockResolvedValue([CARD]);
+      renderScreen();
+
+      expect(await screen.findByText('Nenhuma conta com saldo positivo.')).toBeTruthy();
+      expect(
+        screen.queryByRole('img', { name: 'Distribuição do saldo entre as contas' }),
+      ).toBeNull();
+    });
+
+    it('arquivada fica fora dos totais e continua em "Arquivadas"', async () => {
+      service.listAccounts.mockResolvedValue([
+        withBalance(CHECKING, 1000),
+        withBalance(OLD, 999999),
+      ]);
+      renderScreen();
+
+      const summary = await screen.findByRole('region', { name: 'Patrimônio' });
+      expect(text(summary)).toContain('R$10,00');
+      expect(screen.getByText('Arquivadas (1)')).toBeTruthy();
+    });
+
+    it('sem contas ativas, o estado vazio abre o formulário e some o patrimônio', async () => {
+      service.listAccounts.mockResolvedValue([OLD]);
+      const user = renderScreen();
+
+      expect(await screen.findByText('Nenhuma conta por aqui')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Patrimônio' })).toBeNull();
+      expect(screen.getByText('Arquivadas (1)')).toBeTruthy();
+
+      await user.click(screen.getAllByRole('button', { name: 'Nova conta' })[1]!);
+      expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+
+    it('carregando e erro não mostram número nenhum', async () => {
+      service.listAccounts.mockRejectedValue(apiError(500));
+      renderScreen();
+
+      await screen.findByRole('alert');
+      expect(screen.queryByRole('region', { name: 'Patrimônio' })).toBeNull();
+      expect(screen.queryByText('Composição dos ativos')).toBeNull();
+    });
+
+    it('depois de criar uma conta, a lista é buscada de novo', async () => {
+      service.createAccount.mockResolvedValue(CHECKING);
+      const user = renderScreen();
+      await screen.findByRole('region', { name: 'Patrimônio' });
+
+      await user.click(screen.getByRole('button', { name: 'Nova conta' }));
+      await user.type(dialog().getByLabelText('Nome'), 'Outra');
+      await user.click(dialog().getAllByRole('button', { name: 'Salvar' })[0]!);
+
+      await waitFor(() => expect(service.listAccounts).toHaveBeenCalledTimes(2));
+    });
   });
 });

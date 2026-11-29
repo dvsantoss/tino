@@ -7,6 +7,7 @@ export type DateParts = { year: number; month: number; day: number };
 export const APP_TIME_ZONE = 'America/Sao_Paulo';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 const todayFormatter = new Intl.DateTimeFormat('en-US', {
@@ -98,6 +99,11 @@ export function addMonths(date: IsoDate, offset: number): IsoDate {
   const targetYear = Math.floor(index / 12);
   const targetMonth = index - targetYear * 12 + 1;
   return makeIsoDate(targetYear, targetMonth, Math.min(day, daysInMonth(targetYear, targetMonth)));
+}
+
+/** Dias corridos de `from` até `to` (negativo se `to` vem antes); sem fuso, pelas datas UTC */
+export function diffInDays(from: IsoDate, to: IsoDate): number {
+  return Math.round((toDbDate(to).getTime() - toDbDate(from).getTime()) / MS_PER_DAY);
 }
 
 /** Dia da semana: 0 = domingo … 6 = sábado. Usa getters UTC, que não dependem do fuso da máquina */

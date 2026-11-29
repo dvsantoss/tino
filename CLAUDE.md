@@ -2,7 +2,7 @@
 
 Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
 
-> O esqueleto do monorepo já existe (web com a moldura de navegação e páginas vazias, API com `GET /health`, `GET /me` (usuário de desenvolvimento, ver abaixo) e o CRUD de `/accounts`, a página Contas com a lista e o formulário de conta, o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+> O esqueleto do monorepo já existe (web com a moldura de navegação e páginas vazias, API com `GET /health`, `GET /me` (usuário de desenvolvimento, ver abaixo) e o CRUD de `/accounts` (com saldo atual, histórico de 6 meses e última transação calculados a partir das transações), a página Contas com patrimônio, lista, composição dos ativos e formulário de conta, o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
 
 ## Como trabalhamos (SDD)
 
