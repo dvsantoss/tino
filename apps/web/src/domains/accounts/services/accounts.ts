@@ -1,4 +1,4 @@
-import type { AccountType } from '@repo/shared';
+import type { AccountType, IsoDate } from '@repo/shared';
 
 import { api } from '@/shared/lib/api';
 
@@ -9,6 +9,11 @@ export type Account = {
   // Centavos com sinal: no cartão, dívida é negativa
   initialBalance: number;
   archived: boolean;
+  // Centavos com sinal: saldo inicial + transações até hoje
+  balance: number;
+  // 7 saldos: fim de cada um dos 6 meses anteriores e hoje
+  balanceHistory: number[];
+  lastTransactionDate: IsoDate | null;
 };
 
 export type AccountPayload = Pick<Account, 'name' | 'type' | 'initialBalance'>;

@@ -20,15 +20,20 @@ export type AccountGroup = {
   type: AccountType;
   label: string;
   accounts: Account[];
+  total: number;
 };
 
 // Grupos na ordem da tela, só com as contas ativas e sem grupo vazio; dentro, mantém a ordem da API
 export function groupActiveAccounts(accounts: Account[]): AccountGroup[] {
-  return ACCOUNT_TYPES.map((type) => ({
-    type,
-    label: ACCOUNT_GROUP_LABELS[type],
-    accounts: accounts.filter((account) => account.type === type && !account.archived),
-  })).filter((group) => group.accounts.length > 0);
+  return ACCOUNT_TYPES.map((type) => {
+    const groupAccounts = accounts.filter((account) => account.type === type && !account.archived);
+    return {
+      type,
+      label: ACCOUNT_GROUP_LABELS[type],
+      accounts: groupAccounts,
+      total: groupAccounts.reduce((sum, account) => sum + account.balance, 0),
+    };
+  }).filter((group) => group.accounts.length > 0);
 }
 
 export function formatAccountCount(count: number): string {

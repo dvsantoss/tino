@@ -1,4 +1,4 @@
-import { ACCOUNT_MESSAGES, type AccountType } from '@repo/shared';
+import { ACCOUNT_MESSAGES, addMonths, today, type AccountType } from '@repo/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@shared/database/prisma.js';
@@ -73,6 +73,9 @@ describe('/accounts', () => {
         type: 'CHECKING',
         initialBalance: 123456,
         archived: false,
+        balance: 123456,
+        balanceHistory: Array<number>(7).fill(123456),
+        lastTransactionDate: null,
       });
       expect(await prisma.account.findUnique({ where: { id: account.id } })).toMatchObject({
         userId,
@@ -150,9 +153,53 @@ describe('/accounts', () => {
           type: 'CHECKING',
           initialBalance: 1000,
           archived: false,
+          balance: 1000,
+          balanceHistory: Array<number>(7).fill(1000),
+          lastTransactionDate: null,
         },
-        { id: second.id, name: 'Reserva', type: 'SAVINGS', initialBalance: 1000, archived: true },
+        {
+          id: second.id,
+          name: 'Reserva',
+          type: 'SAVINGS',
+          initialBalance: 1000,
+          archived: true,
+          balance: 1000,
+          balanceHistory: Array<number>(7).fill(1000),
+          lastTransactionDate: null,
+        },
       ]);
+    });
+
+    it('calcula saldo, histórico e última transação até hoje', async () => {
+      const account = await createAccountFor(userId, 'Conta');
+      const day = today();
+      const addTransaction = (ownerId: string, amount: number, date: string) =>
+        prisma.transaction.create({
+          data: {
+            userId: ownerId,
+            accountId: account.id,
+            type: amount > 0 ? 'INCOME' : 'EXPENSE',
+            amount,
+            date: new Date(date),
+            description: 'x',
+          },
+        });
+      await addTransaction(userId, 5000, addMonths(day, -2));
+      await addTransaction(userId, -3000, addMonths(day, -2));
+      await addTransaction(userId, -400, addMonths(day, 1));
+      await addTransaction(otherUserId, -9999, day);
+
+      const [listed] = (await (await request('GET', '/accounts')).json()) as {
+        balance: number;
+        balanceHistory: number[];
+        lastTransactionDate: string | null;
+      }[];
+
+      expect(listed!.balance).toBe(3000);
+      expect(listed!.balanceHistory).toHaveLength(7);
+      expect(listed!.balanceHistory.at(-1)).toBe(listed!.balance);
+      expect(listed!.balanceHistory[0]).toBe(1000);
+      expect(listed!.lastTransactionDate).toBe(addMonths(day, -2));
     });
   });
 
@@ -171,6 +218,27 @@ describe('/accounts', () => {
         name: 'Cartão principal',
         type: 'CREDIT_CARD',
         initialBalance: -5000,
+      });
+    });
+
+    it('editar o saldo inicial desloca o saldo atual e o histórico', async () => {
+      const account = await createAccountFor(userId, 'Conta');
+      await prisma.transaction.create({
+        data: {
+          userId,
+          accountId: account.id,
+          type: 'EXPENSE',
+          amount: -300,
+          date: new Date(addMonths(today(), -1)),
+          description: 'x',
+        },
+      });
+
+      const response = await request('PATCH', `/accounts/${account.id}`, { initialBalance: 5000 });
+
+      expect(await response.json()).toMatchObject({
+        balance: 4700,
+        balanceHistory: [5000, 5000, 5000, 5000, 5000, 4700, 4700],
       });
     });
 

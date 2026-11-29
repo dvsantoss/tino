@@ -1,6 +1,7 @@
 import type { Account as AccountRecord } from '@repo/database';
-import { ACCOUNT_MESSAGES, type AccountType } from '@repo/shared';
+import { ACCOUNT_MESSAGES, type AccountType, type IsoDate } from '@repo/shared';
 
+import { getAccountBalances, type AccountBalances } from '@modules/accounts/accounts.balances.js';
 import type { CreateAccountInput, UpdateAccountInput } from '@modules/accounts/accounts.schema.js';
 import { prisma } from '@shared/database/prisma.js';
 import { ConflictError, NotFoundError } from '@shared/errors/http-error.js';
@@ -11,6 +12,9 @@ export type AccountResponse = {
   type: AccountType;
   initialBalance: number;
   archived: boolean;
+  balance: number;
+  balanceHistory: number[];
+  lastTransactionDate: IsoDate | null;
 };
 
 export async function listAccounts(userId: string): Promise<AccountResponse[]> {
@@ -19,7 +23,9 @@ export async function listAccounts(userId: string): Promise<AccountResponse[]> {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
 
-  return accounts.map(toAccountResponse);
+  const balances = await getAccountBalances(userId, accounts);
+
+  return accounts.map((account) => toAccountResponse(account, balances.get(account.id)!));
 }
 
 export async function createAccount(
@@ -30,7 +36,12 @@ export async function createAccount(
 
   const account = await prisma.account.create({ data: { userId, ...input } });
 
-  return toAccountResponse(account);
+  // Conta nova não tem transações: o saldo é o inicial, sem consulta
+  return toAccountResponse(account, {
+    balance: account.initialBalance,
+    balanceHistory: Array<number>(7).fill(account.initialBalance),
+    lastTransactionDate: null,
+  });
 }
 
 export async function updateAccount(
@@ -46,7 +57,9 @@ export async function updateAccount(
     data: { ...input, archivedAt: nextArchivedAt(current.archivedAt, archived) },
   });
 
-  return toAccountResponse(account);
+  const balances = await getAccountBalances(userId, [account]);
+
+  return toAccountResponse(account, balances.get(account.id)!);
 }
 
 export async function deleteAccount(userId: string, id: string): Promise<void> {
@@ -86,12 +99,13 @@ function nextArchivedAt(current: Date | null, archived: boolean | undefined): Da
   return current ?? new Date();
 }
 
-function toAccountResponse(account: AccountRecord): AccountResponse {
+function toAccountResponse(account: AccountRecord, balances: AccountBalances): AccountResponse {
   return {
     id: account.id,
     name: account.name,
     type: account.type,
     initialBalance: account.initialBalance,
     archived: account.archivedAt !== null,
+    ...balances,
   };
 }

@@ -4,6 +4,7 @@ import {
   addMonths,
   dayOfWeek,
   daysInMonth,
+  diffInDays,
   fromDbDate,
   isIsoDate,
   makeIsoDate,
@@ -103,6 +104,25 @@ describe.each(TIME_ZONES)('datas com a máquina em %s', (timeZone) => {
 
     it('recusa deslocamento não inteiro', () => {
       expect(() => addMonths('2026-11-22', 1.5)).toThrow(RangeError);
+    });
+  });
+
+  describe('diffInDays', () => {
+    it.each([
+      ['2026-11-22', '2026-11-22', 0],
+      ['2026-11-22', '2026-11-23', 1],
+      ['2026-11-28', '2026-12-02', 4],
+      ['2026-12-30', '2027-01-02', 3],
+      ['2028-02-28', '2028-03-01', 2],
+      ['2026-02-28', '2026-03-01', 1],
+      ['2026-11-28', '2026-11-22', -6],
+      ['2026-01-01', '2027-01-01', 365],
+    ])('de %s até %s → %i', (from, to, expected) => {
+      expect(diffInDays(from, to)).toBe(expected);
+    });
+
+    it('recusa data inválida', () => {
+      expect(() => diffInDays('2026-02-30', '2026-03-01')).toThrow(RangeError);
     });
   });
 

@@ -1,7 +1,10 @@
-import { AccountSummary } from '@/domains/accounts/components/AccountSummary';
+import { today } from '@repo/shared';
+
+import { AccountRow } from '@/domains/accounts/components/AccountRow';
 import type { Account } from '@/domains/accounts/services/accounts';
 import { formatAccountCount, type AccountGroup } from '@/domains/accounts/utils/account-groups';
 import { ChevronDownIcon } from '@/shared/components/icons';
+import { Money } from '@/shared/components/Money';
 
 type AccountGroupsProps = {
   groups: AccountGroup[];
@@ -9,6 +12,8 @@ type AccountGroupsProps = {
 };
 
 export function AccountGroups({ groups, onSelect }: AccountGroupsProps) {
+  const day = today();
+
   return (
     <>
       {groups.map((group) => (
@@ -21,19 +26,12 @@ export function AccountGroups({ groups, onSelect }: AccountGroupsProps) {
                 {formatAccountCount(group.accounts.length)}
               </span>
             </span>
+            <Money cents={group.total} className="type-data text-[14px] font-medium" />
           </div>
           <ul>
             {group.accounts.map((account) => (
               <li key={account.id} className="border-b border-surface-active">
-                {/* As colunas de saldo, mini-gráfico e atualização entram na T10 e depois */}
-                <button
-                  type="button"
-                  aria-label={`Editar ${account.name}`}
-                  onClick={() => onSelect(account)}
-                  className="focus-ring grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3.5 text-left hover:bg-surface md:grid-cols-[minmax(0,1fr)_130px_140px_140px]"
-                >
-                  <AccountSummary account={account} />
-                </button>
+                <AccountRow account={account} day={day} onSelect={onSelect} />
               </li>
             ))}
           </ul>
