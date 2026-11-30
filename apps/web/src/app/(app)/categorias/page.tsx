@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
-import { Topbar } from '@/shared/components/layout/Topbar';
+import { CategoriesScreen } from '@/domains/categories/components/CategoriesScreen';
 
 export const metadata: Metadata = {
   title: 'Categorias',
 };
 
 export default function CategoriesPage() {
-  return <Topbar title="Categorias" />;
+  return <CategoriesScreen />;
 }

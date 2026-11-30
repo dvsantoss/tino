@@ -1,4 +1,5 @@
 export * from './accounts.ts';
+export * from './categories.ts';
 export * from './category-colors.ts';
 export * from './date-format.ts';
 export * from './dates.ts';
