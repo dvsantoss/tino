@@ -23,24 +23,13 @@ export const ACCOUNTS: Record<
   card: { name: 'Cartão principal', type: 'CREDIT_CARD', finalBalance: -128490 },
 };
 
-// Subcategorias herdam a cor da categoria-pai
-export const EXPENSE_CATEGORIES: { name: string; color: string; children?: string[] }[] = [
-  { name: 'Moradia', color: CATEGORY_COLORS.housing },
-  {
-    name: 'Alimentação',
-    color: CATEGORY_COLORS.food,
-    children: ['Mercado', 'Restaurantes', 'Delivery'],
-  },
-  { name: 'Transporte', color: CATEGORY_COLORS.transport },
-  { name: 'Lazer', color: CATEGORY_COLORS.leisure, children: ['Shows e eventos'] },
-  { name: 'Saúde', color: CATEGORY_COLORS.health },
-  { name: 'Assinaturas', color: CATEGORY_COLORS.subscriptions },
-  { name: 'Outros', color: CATEGORY_COLORS.other },
+// Além das categorias padrão (createDefaultCategories); subcategorias herdam a cor do pai
+export const SEED_SUBCATEGORIES: { parent: string; names: string[] }[] = [
+  { parent: 'Alimentação', names: ['Mercado', 'Restaurantes', 'Delivery'] },
+  { parent: 'Lazer', names: ['Shows e eventos'] },
 ];
 
-export const INCOME_CATEGORIES: { name: string; color: string }[] = [
-  { name: 'Salário', color: CATEGORY_COLORS.income },
-  { name: 'Freelas', color: CATEGORY_COLORS.income },
+export const SEED_EXTRA_INCOME_CATEGORIES: { name: string; color: string }[] = [
   { name: 'Reembolso', color: CATEGORY_COLORS.income },
   { name: 'Outras receitas', color: CATEGORY_COLORS.other },
 ];

@@ -1,12 +1,13 @@
 import { addMonths, makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
 
+import { createDefaultCategories } from '../categories/default-categories.js';
 import type { DatabaseClient } from '../client.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
   ACCOUNTS,
   BUDGETS,
-  EXPENSE_CATEGORIES,
-  INCOME_CATEGORIES,
+  SEED_EXTRA_INCOME_CATEGORIES,
+  SEED_SUBCATEGORIES,
   SEED_USER,
   type AccountKey,
 } from './fixtures.js';
@@ -25,26 +26,25 @@ export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedO
       const user = await tx.user.create({ data: SEED_USER });
       const userId = user.id;
 
-      const categoryIds = new Map<string, string>();
-      for (const parent of EXPENSE_CATEGORIES) {
-        const created = await tx.category.create({
-          data: { userId, name: parent.name, type: 'EXPENSE', color: parent.color },
-        });
-        categoryIds.set(parent.name, created.id);
-        for (const child of parent.children ?? []) {
+      await createDefaultCategories(tx, userId);
+      const defaults = await tx.category.findMany({ where: { userId } });
+      const categoryIds = new Map(defaults.map((c) => [c.name, c.id]));
+      const colorByName = new Map(defaults.map((c) => [c.name, c.color]));
+      for (const { parent, names } of SEED_SUBCATEGORIES) {
+        for (const name of names) {
           const sub = await tx.category.create({
             data: {
               userId,
-              parentId: created.id,
-              name: child,
+              parentId: categoryIds.get(parent),
+              name,
               type: 'EXPENSE',
-              color: parent.color,
+              color: colorByName.get(parent)!,
             },
           });
-          categoryIds.set(child, sub.id);
+          categoryIds.set(name, sub.id);
         }
       }
-      for (const income of INCOME_CATEGORIES) {
+      for (const income of SEED_EXTRA_INCOME_CATEGORIES) {
         const created = await tx.category.create({
           data: { userId, name: income.name, type: 'INCOME', color: income.color },
         });

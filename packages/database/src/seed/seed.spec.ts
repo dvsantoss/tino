@@ -41,6 +41,32 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+describe('seed · categorias', () => {
+  it('cria as categorias padrão e só o extra por cima', async () => {
+    const categories = await prisma.category.findMany({
+      where: { user: { email: SEED_USER.email } },
+    });
+    const top = categories.filter((c) => c.parentId === null).map((c) => c.name);
+
+    expect(top.sort()).toEqual(
+      [
+        'Moradia',
+        'Alimentação',
+        'Transporte',
+        'Lazer',
+        'Saúde',
+        'Assinaturas',
+        'Outros',
+        'Salário',
+        'Freelas',
+        'Reembolso',
+        'Outras receitas',
+      ].sort(),
+    );
+    expect(categories.filter((c) => c.parentId !== null)).toHaveLength(4);
+  });
+});
+
 describe('seed · mês atual', () => {
   const current = () => rows.filter(inMonth(0));
 
