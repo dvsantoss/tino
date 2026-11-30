@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { DialogDemo } from '@/domains/design/components/DialogDemo';
 import { ShowcaseSection } from '@/domains/design/components/ShowcaseSection';
+import { TabsDemo } from '@/domains/design/components/TabsDemo';
 import { Button } from '@/shared/components/Button';
 import { CoinIcon } from '@/shared/components/CoinIcon';
 import { Input } from '@/shared/components/Input';
@@ -115,6 +116,10 @@ export function ComponentsSection() {
           <div>
             <DialogDemo />
           </div>
+        </Group>
+
+        <Group title="Tabs">
+          <TabsDemo />
         </Group>
 
         <Group title="Money">
