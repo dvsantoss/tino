@@ -1,6 +1,6 @@
 # tino
 
-Gestão financeira pessoal, minimalista e com foco em dashboards.
+Gestão financeira pessoal minimalista, com dashboards que mostram de forma clara para onde vai o seu dinheiro.
 
 > Em desenvolvimento.
 
