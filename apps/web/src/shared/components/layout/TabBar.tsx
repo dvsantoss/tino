@@ -5,13 +5,9 @@ import { usePathname } from 'next/navigation';
 
 import { PlusIcon } from '@/shared/components/icons';
 import { MoreMenu } from '@/shared/components/layout/MoreMenu';
+import { useNewTransaction } from '@/shared/components/layout/NewTransactionContext';
 import { tabBarItemClassName } from '@/shared/components/layout/tabBarItem';
-import {
-  getActiveSection,
-  NAV_ITEMS,
-  NEW_TRANSACTION_HREF,
-  type NavItem,
-} from '@/shared/utils/navigation';
+import { getActiveSection, NAV_ITEMS, type NavItem } from '@/shared/utils/navigation';
 
 const TAB_ITEMS = NAV_ITEMS.filter(({ inMoreMenu }) => !inMoreMenu);
 // O botão + fica no centro, depois de Início e Transações
@@ -19,6 +15,7 @@ const ITEMS_BEFORE_PLUS = 2;
 
 export function TabBar() {
   const activeSection = getActiveSection(usePathname());
+  const { open: openNewTransaction } = useNewTransaction();
 
   const renderItem = ({ section, href, label, tabLabel, icon: Icon }: NavItem) => {
     const isActive = section === activeSection;
@@ -42,13 +39,14 @@ export function TabBar() {
     >
       {TAB_ITEMS.slice(0, ITEMS_BEFORE_PLUS).map(renderItem)}
       <div className="flex justify-center">
-        <Link
-          href={NEW_TRANSACTION_HREF}
+        <button
+          type="button"
           aria-label="Nova transação"
+          onClick={openNewTransaction}
           className="focus-ring flex size-13 items-center justify-center bg-ink text-paper"
         >
           <PlusIcon size={22} strokeWidth={1.8} />
-        </Link>
+        </button>
       </div>
       {TAB_ITEMS.slice(ITEMS_BEFORE_PLUS).map(renderItem)}
       <MoreMenu activeSection={activeSection} />

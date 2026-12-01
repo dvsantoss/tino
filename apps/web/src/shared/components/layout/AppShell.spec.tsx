@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '@/shared/components/layout/AppShell';
+import { NewTransactionProvider } from '@/shared/components/layout/NewTransactionContext';
 import type { CurrentUser } from '@/shared/services/currentUser';
 
 const query = vi.hoisted(() => ({ data: undefined as CurrentUser | undefined }));
@@ -12,9 +13,11 @@ vi.mock('@/shared/hooks/useCurrentUser', () => ({ useCurrentUser: () => query })
 function render(user: CurrentUser | undefined): string {
   query.data = user;
   return renderToStaticMarkup(
-    <AppShell>
-      <p>conteúdo</p>
-    </AppShell>,
+    <NewTransactionProvider>
+      <AppShell>
+        <p>conteúdo</p>
+      </AppShell>
+    </NewTransactionProvider>,
   );
 }
 

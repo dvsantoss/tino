@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addDays,
   addMonths,
   dayOfWeek,
   daysInMonth,
@@ -104,6 +105,25 @@ describe.each(TIME_ZONES)('datas com a máquina em %s', (timeZone) => {
 
     it('recusa deslocamento não inteiro', () => {
       expect(() => addMonths('2026-11-22', 1.5)).toThrow(RangeError);
+    });
+  });
+
+  describe('addDays', () => {
+    it.each([
+      ['2026-12-01', -1, '2026-11-30'],
+      ['2026-11-30', 1, '2026-12-01'],
+      ['2026-12-31', 1, '2027-01-01'],
+      ['2027-01-01', -1, '2026-12-31'],
+      ['2028-02-28', 1, '2028-02-29'],
+      ['2026-02-28', 1, '2026-03-01'],
+      ['2026-11-22', 0, '2026-11-22'],
+      ['2026-11-22', 30, '2026-12-22'],
+    ])('%s %+d dias → %s', (date, offset, expected) => {
+      expect(addDays(date, offset)).toBe(expected);
+    });
+
+    it('recusa deslocamento não inteiro', () => {
+      expect(() => addDays('2026-11-22', 0.5)).toThrow(RangeError);
     });
   });
 

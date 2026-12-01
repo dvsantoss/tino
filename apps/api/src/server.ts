@@ -3,6 +3,7 @@ import express from 'express';
 import { accountsRouter } from '@modules/accounts/accounts.routes.js';
 import { categoriesRouter } from '@modules/categories/categories.routes.js';
 import { healthRouter } from '@modules/health/health.routes.js';
+import { transactionsRouter } from '@modules/transactions/transactions.routes.js';
 import { usersRouter } from '@modules/users/users.routes.js';
 import { env } from '@shared/config/env.js';
 import { currentUser } from '@shared/middlewares/current-user.js';
@@ -25,6 +26,7 @@ export function createServer({ devUserEmail = env.DEV_USER_EMAIL }: ServerOption
   app.use(usersRouter);
   app.use(accountsRouter);
   app.use(categoriesRouter);
+  app.use(transactionsRouter);
 
   app.use(errorHandler);
 

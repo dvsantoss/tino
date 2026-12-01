@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NewTransactionProvider } from '@/shared/components/layout/NewTransactionContext';
 import { TabBar } from '@/shared/components/layout/TabBar';
 
 const router = vi.hoisted(() => ({ pathname: '/' }));
@@ -9,7 +10,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => router.pathname }));
 
 function render(pathname: string): string {
   router.pathname = pathname;
-  return renderToStaticMarkup(<TabBar />);
+  return renderToStaticMarkup(
+    <NewTransactionProvider>
+      <TabBar />
+    </NewTransactionProvider>,
+  );
 }
 
 type BarItem = { attributes: string; text: string };
@@ -48,9 +53,10 @@ describe('TabBar', () => {
     ]);
   });
 
-  it('leva o + para Nova transação', () => {
-    const plus = /<a [^>]*aria-label="Nova transação"[^>]*>/.exec(render('/'))?.[0];
-    expect(plus).toContain('href="/transacoes/nova"');
+  it('faz do + um botão, sem navegar para outra página', () => {
+    const plus = /<(a|button) [^>]*aria-label="Nova transação"[^>]*>/.exec(render('/'))?.[0];
+    expect(plus).toMatch(/^<button type="button"/);
+    expect(plus).not.toContain('href=');
   });
 
   it('marca a tela aberta como página atual', () => {
@@ -58,10 +64,6 @@ describe('TabBar', () => {
     expect(itemTag(html, 'Orçamentos')).toContain('aria-current="page"');
     expect(itemTag(html, 'Orçamentos')).not.toContain('text-muted');
     expect(itemTag(html, 'Início')).toContain('text-muted');
-  });
-
-  it('mantém Transações ativa em Nova transação', () => {
-    expect(itemTag(render('/transacoes/nova'), 'Transações')).toContain('aria-current="page"');
   });
 
   it('põe Contas e Categorias dentro do Mais', () => {
