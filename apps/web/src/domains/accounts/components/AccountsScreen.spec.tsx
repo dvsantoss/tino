@@ -7,10 +7,11 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccountsScreen } from '@/domains/accounts/components/AccountsScreen';
-import type { Account } from '@/domains/accounts/services/accounts';
+import type { Account, NetWorthPoint } from '@/domains/accounts/services/accounts';
 
 const service = vi.hoisted(() => ({
   listAccounts: vi.fn(),
+  getNetWorthHistory: vi.fn(),
   createAccount: vi.fn(),
   updateAccount: vi.fn(),
   deleteAccount: vi.fn(),
@@ -49,6 +50,11 @@ const OLD: Account = {
   lastTransactionDate: null,
 };
 
+const HISTORY: NetWorthPoint[] = Array.from({ length: 12 }, (_, index) => ({
+  date: addMonths(today(), index - 11),
+  amount: 400000 + index * 10000,
+}));
+
 function apiError(status: number): AxiosError {
   const response = { status, data: { message: 'Erro' } } as AxiosResponse;
   return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, response);
@@ -72,6 +78,7 @@ describe('AccountsScreen', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service.listAccounts.mockResolvedValue([CHECKING, CARD, OLD]);
+    service.getNetWorthHistory.mockResolvedValue(HISTORY);
   });
 
   it('avisa enquanto carrega', () => {
@@ -89,6 +96,46 @@ describe('AccountsScreen', () => {
 
     expect(await screen.findByRole('button', { name: 'Editar Conta corrente' })).toBeTruthy();
     expect(service.listAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('enquanto a série carrega, a tela toda mostra carregando, sem números parciais', () => {
+    service.getNetWorthHistory.mockReturnValue(new Promise(() => {}));
+    renderScreen();
+
+    expect(screen.getByRole('status').textContent).toBe('Carregando contas…');
+    expect(screen.queryByText('Patrimônio líquido')).toBeNull();
+  });
+
+  it('se a série falha, a tela toda mostra o erro e "Tentar de novo" refaz as duas', async () => {
+    service.getNetWorthHistory.mockRejectedValueOnce(apiError(500));
+    const user = renderScreen();
+
+    expect(await screen.findByText('Não foi possível carregar as contas.')).toBeTruthy();
+    expect(screen.queryByText('Patrimônio líquido')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByText('Patrimônio líquido')).toBeTruthy();
+    expect(service.listAccounts).toHaveBeenCalledTimes(2);
+    expect(service.getNetWorthHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it('mostra a variação e o gráfico sob o patrimônio', async () => {
+    renderScreen();
+
+    expect(await screen.findByTestId('net-worth-chart')).toBeTruthy();
+    expect(
+      screen.getByText(/nos últimos 12 meses/).textContent?.replaceAll('\u00a0', ' '),
+    ).toContain('R$ 1.100,00');
+  });
+
+  it('depois de mudar uma conta, busca a série de novo', async () => {
+    service.updateAccount.mockResolvedValue({ ...CHECKING, archived: true });
+    const user = renderScreen();
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Conta corrente' }));
+    await user.click(dialog().getByRole('button', { name: 'Arquivar' }));
+
+    await waitFor(() => expect(service.getNetWorthHistory).toHaveBeenCalledTimes(2));
   });
 
   it('sem contas, mostra o estado vazio com "Nova conta"', async () => {
