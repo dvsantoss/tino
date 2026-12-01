@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { CoinMark } from '@/shared/components/CoinMark';
 import { Avatar } from '@/shared/components/layout/Avatar';
 import { cn } from '@/shared/utils/cn';
 import { getActiveSection, NAV_ITEMS } from '@/shared/utils/navigation';
@@ -17,13 +18,7 @@ export function NavRail({ user }: { user?: ShellUser }) {
       aria-label="Principal"
       className="sticky top-0 hidden h-dvh w-16 flex-none flex-col items-center gap-1.5 border-r border-line px-3 py-4.5 md:flex"
     >
-      <div
-        role="img"
-        aria-label="tino"
-        className="mb-4.5 flex size-8 items-center justify-center bg-ink font-display text-[22px] font-extrabold tracking-[-0.05em] text-paper"
-      >
-        t
-      </div>
+      <CoinMark label="tino" className="mb-4.5 size-10" />
       {NAV_ITEMS.map(({ section, href, label, icon: Icon }) => {
         const isActive = section === activeSection;
         return (

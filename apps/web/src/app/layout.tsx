@@ -6,7 +6,7 @@ import { fontVariables } from '@/shared/styles/fonts';
 import '@/shared/styles/globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'tino', template: '%s · tino' },
+  title: { default: 'tino', template: 'tino · %s' },
   description: 'Gestão financeira pessoal, minimalista e com foco em dashboards.',
 };
 

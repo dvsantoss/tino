@@ -49,7 +49,9 @@ export function NotFoundScreen() {
               className="relative flex items-center gap-[0.04em] font-display text-[clamp(120px,24vw,260px)] leading-none font-extrabold tracking-[-0.04em]"
             >
               <span aria-hidden="true">4</span>
-              <CoinIcon className="block size-[0.78em] flex-none -rotate-12" />
+              <span className="block size-[0.78em] flex-none -rotate-12 [perspective:600px]">
+                <CoinIcon className="block size-full animate-coin-spin motion-reduce:animate-none" />
+              </span>
               <span aria-hidden="true">4</span>
             </div>
           </div>
