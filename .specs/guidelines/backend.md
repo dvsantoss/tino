@@ -19,6 +19,7 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 - Toda rota de dados é autenticada e o service recebe o id do usuário logado — nunca do corpo ou da query.
 - O id vem de `req.userId`, gravado pelo middleware `currentUser` (até a T08, o usuário de `DEV_USER_EMAIL`). Rota de dados entra no `server.ts` depois dele; só o `/health` fica antes. Nenhum controller ou service busca o usuário por conta própria.
 - Toda consulta filtra por esse usuário, inclusive buscas por id (`findFirst({ where: { id, userId } })`): registro de outro usuário responde `NotFoundError`, como se não existisse.
+- **Id no corpo** (a conta e a categoria de uma transação) também é buscado com `userId`: de outro usuário ou inexistente responde `NotFoundError`. Malformado no corpo é `ValidationError` (400) com a mensagem do campo ("Escolha uma conta."), porque o `validate` só converte em 404 os `params`.
 - **Id malformado também é 404**: o schema de `params` usa `z.uuid(<mensagem de não encontrado>)`, e o `validate` responde `NotFoundError` quando os parâmetros falham. Sem isso, o Prisma rejeitaria o uuid com um 500.
 
 ## Dinheiro e datas

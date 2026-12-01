@@ -101,6 +101,12 @@ export function addMonths(date: IsoDate, offset: number): IsoDate {
   return makeIsoDate(targetYear, targetMonth, Math.min(day, daysInMonth(targetYear, targetMonth)));
 }
 
+/** Desloca `offset` dias corridos (31/12 + 1 → 01/01); sem fuso, pelas datas UTC */
+export function addDays(date: IsoDate, offset: number): IsoDate {
+  if (!Number.isInteger(offset)) throw new RangeError(`Deslocamento de dias inválido: ${offset}`);
+  return fromDbDate(new Date(toDbDate(date).getTime() + offset * MS_PER_DAY));
+}
+
 /** Dias corridos de `from` até `to` (negativo se `to` vem antes); sem fuso, pelas datas UTC */
 export function diffInDays(from: IsoDate, to: IsoDate): number {
   return Math.round((toDbDate(to).getTime() - toDbDate(from).getTime()) / MS_PER_DAY);

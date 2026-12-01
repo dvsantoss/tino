@@ -35,8 +35,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
-export const NEW_TRANSACTION_HREF = '/transacoes/nova';
-
 function matchesHref(pathname: string, href: string): boolean {
   // A raiz só vale como rota exata; as outras valem também para as subrotas
   if (href === '/') return pathname === '/';

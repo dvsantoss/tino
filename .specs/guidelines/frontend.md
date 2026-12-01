@@ -49,6 +49,9 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Rotas em pt-BR, sem acento** (`/transacoes`, `/orcamentos`), porque aparecem para o usuário; o código continua em inglês. Seção nova entra em `NAV_ITEMS` (`shared/utils/navigation.ts`), e o item ativo vem de `getActiveSection`, que também vale para as subrotas.
 - **Título da aba:** a página exporta `metadata = { title: 'Contas' }`, e o layout raiz completa com " · tino". Não escreva o sufixo à mão.
 - **A 404 fica fora da moldura:** `app/not-found.tsx` (tela em `shared/components/NotFoundScreen.tsx`) atende as URLs que não existem e todo `notFound()` lançado abaixo dele, trocando inclusive a moldura de `(app)`.
+- **Nova transação é da moldura, não uma rota:** o `NewTransactionContext` (`shared/components/layout`) guarda só o aberto/fechado; o `+` da tab bar e o `NewTransactionButton` chamam `open()`, e o `app/(app)/layout.tsx` monta o `NewTransactionHost` do domínio. `shared` nunca importa de domínio: quem junta os dois é a camada `app`.
+- **Atalho de tecla única** usa `useKeyboardShortcut` (`shared/hooks`), que ignora campo editável, Ctrl/⌘/Alt e modal aberto. Atalho com modificador dentro de um formulário (`⌘↵`) é `onKeyDown` do próprio `<form>`.
+- **Layout diferente por largura** (não só estilo) usa `useMediaQuery('(min-width: 768px)')`, o `md` da moldura. Esconder por CSS duplicaria campos no DOM, o que confunde leitor de tela e testes.
 - **Altura da tab bar** fica só em `--tab-bar-height` (`globals.css`). Algo fixo no rodapé do celular deve usar essa variável para não ficar atrás da tab bar.
 
 ## Dados
@@ -65,6 +68,9 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - Componente estático: `renderToStaticMarkup` no ambiente `node` (o padrão).
 - **Interação** (clicar, digitar, enviar): `// @vitest-environment jsdom` na primeira linha do arquivo, com `@testing-library/react` e `user-event`. O `shared/testing/setup.ts` limpa o DOM entre os testes e simula o `showModal`/`close` do `<dialog>`, que o jsdom não tem (sem inércia nem foco: isso fica para o teste manual).
 - Mocke o módulo de `services/` do domínio (`vi.mock`) e use um `QueryClient` novo por teste, com `retry: false`.
+- Contas e categorias de teste vêm de `account()` e `category()` (`shared/testing/fixtures.ts`), só com o que importa ao cenário.
+- Data fixa: `vi.useFakeTimers({ toFake: ['Date'], now })`, que congela o `today()` sem travar os timers do `user-event`.
+- O `DialogHeader` tem também o "Cancelar" do celular, escondido só por CSS: no jsdom os dois existem.
 
 ## Formatação
 

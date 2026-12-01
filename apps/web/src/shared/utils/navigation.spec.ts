@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getActiveSection, NAV_ITEMS, NEW_TRANSACTION_HREF } from '@/shared/utils/navigation';
+import { getActiveSection, NAV_ITEMS } from '@/shared/utils/navigation';
 
 describe('getActiveSection', () => {
   it('ativa a Visão geral só na raiz', () => {
@@ -15,7 +15,7 @@ describe('getActiveSection', () => {
   });
 
   it('mantém a seção ativa nas subrotas', () => {
-    expect(getActiveSection(NEW_TRANSACTION_HREF)).toBe('transactions');
+    expect(getActiveSection('/transacoes/123')).toBe('transactions');
     expect(getActiveSection('/contas/123')).toBe('accounts');
   });
 
