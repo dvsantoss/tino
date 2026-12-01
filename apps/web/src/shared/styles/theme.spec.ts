@@ -85,7 +85,13 @@ describe('hex solto', () => {
 
     for (const entry of readdirSync(SRC_DIR, { recursive: true, encoding: 'utf8' })) {
       const file = join(SRC_DIR, entry);
-      if (!/\.(ts|tsx|css)$/.test(entry) || /\.spec\.tsx?$/.test(entry) || file === TOKENS_FILE) {
+      // O manifest é lido fora do CSS, então não pode usar as variáveis de cor
+      if (
+        !/\.(ts|tsx|css)$/.test(entry) ||
+        /\.spec\.tsx?$/.test(entry) ||
+        file === TOKENS_FILE ||
+        entry === 'app/manifest.ts'
+      ) {
         continue;
       }
       readFileSync(file, 'utf8')

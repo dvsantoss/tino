@@ -6,6 +6,7 @@
   --color-*: initial;
   --shadow-*: initial;
   --inset-shadow-*: initial;
+  --animate-coin-spin: coin-spin 4s ease-in-out infinite;
   --drop-shadow-*: initial;
   --radius-*: initial;
 
@@ -21,6 +22,17 @@
   --color-surface-active: #e2dfd7; /* Superfície ativa */
   --color-caution: #9a5b0b; /* Atenção */
   --color-hatch: #a39e92; /* Hachura: só desenho, nunca texto (abaixo de 4,5:1) */
+}
+
+/* Giro de moeda: uma volta em Y e uma pausa */
+@keyframes coin-spin {
+  0% {
+    transform: rotateY(0deg);
+  }
+  55%,
+  100% {
+    transform: rotateY(360deg);
+  }
 }
 
 /* inline: as variáveis do next/font só existem no <html>, então a classe referencia, não copia */
