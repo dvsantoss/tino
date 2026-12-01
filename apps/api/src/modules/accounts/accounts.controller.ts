@@ -5,6 +5,7 @@ import type {
   CreateAccountInput,
   UpdateAccountInput,
 } from '@modules/accounts/accounts.schema.js';
+import { getNetWorthHistory } from '@modules/accounts/accounts.net-worth.js';
 import {
   createAccount,
   deleteAccount,
@@ -17,6 +18,10 @@ type AccountRequest<Body = unknown> = Request<AccountParams, unknown, Body>;
 
 export async function getAccounts(req: Request, res: Response) {
   res.status(200).json(await listAccounts(req.userId));
+}
+
+export async function getAccountsNetWorthHistory(req: Request, res: Response) {
+  res.status(200).json({ points: await getNetWorthHistory(req.userId) });
 }
 
 export async function postAccount(

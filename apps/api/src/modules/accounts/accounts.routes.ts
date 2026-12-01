@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   getAccounts,
+  getAccountsNetWorthHistory,
   patchAccount,
   postAccount,
   removeAccount,
@@ -16,6 +17,7 @@ import { validate } from '@shared/middlewares/validate.js';
 export const accountsRouter = Router();
 
 accountsRouter.get('/accounts', getAccounts);
+accountsRouter.get('/accounts/net-worth-history', getAccountsNetWorthHistory);
 accountsRouter.post('/accounts', validate({ body: createAccountSchema }), postAccount);
 accountsRouter.patch(
   '/accounts/:id',

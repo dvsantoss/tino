@@ -13,7 +13,8 @@ import { AssetComposition } from '@/domains/accounts/components/AssetComposition
 import { NetWorthSummary } from '@/domains/accounts/components/NetWorthSummary';
 import { useUpdateAccount } from '@/domains/accounts/hooks/useAccountMutations';
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
-import type { Account } from '@/domains/accounts/services/accounts';
+import { useNetWorthHistory } from '@/domains/accounts/hooks/useNetWorthHistory';
+import type { Account, NetWorthPoint } from '@/domains/accounts/services/accounts';
 import { groupActiveAccounts } from '@/domains/accounts/utils/account-groups';
 import { Button } from '@/shared/components/Button';
 import { PlusIcon } from '@/shared/components/icons';
@@ -21,6 +22,9 @@ import { Topbar } from '@/shared/components/layout/Topbar';
 
 export function AccountsScreen() {
   const accounts = useAccounts();
+  const history = useNetWorthHistory();
+  const isError = accounts.isError || history.isError;
+  const isPending = !isError && (accounts.isPending || history.isPending);
   const unarchive = useUpdateAccount();
   const [form, setForm] = useState<{ open: boolean; target: AccountFormTarget; key: number }>({
     open: false,
@@ -49,22 +53,30 @@ export function AccountsScreen() {
     <>
       <Topbar title="Contas" actions={newAccountButton} />
 
-      {accounts.isPending && (
+      {isPending && (
         <p role="status" className="type-body px-5 pt-7.5 text-muted md:px-8">
           Carregando contas…
         </p>
       )}
 
-      {accounts.isError && (
+      {isError && (
         <div role="alert" className="flex flex-col items-start gap-3 px-5 pt-7.5 md:px-8">
           <p className="type-body">Não foi possível carregar as contas.</p>
-          <Button onClick={() => void accounts.refetch()}>Tentar de novo</Button>
+          <Button
+            onClick={() => {
+              void accounts.refetch();
+              void history.refetch();
+            }}
+          >
+            Tentar de novo
+          </Button>
         </div>
       )}
 
-      {accounts.isSuccess && (
+      {accounts.isSuccess && history.isSuccess && (
         <AccountsContent
           accounts={accounts.data}
+          history={history.data}
           onCreate={() => openForm({ mode: 'create' })}
           onSelect={selectAccount}
           onUnarchive={(account) =>
@@ -87,6 +99,7 @@ export function AccountsScreen() {
 
 type AccountsContentProps = {
   accounts: Account[];
+  history: NetWorthPoint[];
   onCreate: () => void;
   onSelect: (account: Account) => void;
   onUnarchive: (account: Account) => void;
@@ -96,6 +109,7 @@ type AccountsContentProps = {
 
 function AccountsContent({
   accounts,
+  history,
   onCreate,
   onSelect,
   onUnarchive,
@@ -128,7 +142,7 @@ function AccountsContent({
 
   return (
     <>
-      <NetWorthSummary accounts={accounts} />
+      <NetWorthSummary accounts={accounts} history={history} />
 
       <div className="flex flex-wrap gap-px bg-line">
         <section

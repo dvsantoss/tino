@@ -203,6 +203,94 @@ describe('/accounts', () => {
     });
   });
 
+  describe('GET /net-worth-history', () => {
+    type History = { points: { date: string; amount: number }[] };
+
+    const getHistory = async () =>
+      (await request('GET', '/accounts/net-worth-history')).json() as Promise<History>;
+
+    function transactionOn(
+      ownerId: string,
+      accountId: string,
+      type: 'INCOME' | 'EXPENSE' | 'TRANSFER',
+      amount: number,
+      date: string,
+    ) {
+      return prisma.transaction.create({
+        data: { userId: ownerId, accountId, type, amount, date: new Date(date), description: 'x' },
+      });
+    }
+
+    it('devolve 12 pontos em ordem, terminando hoje', async () => {
+      await createAccountFor(userId, 'Corrente');
+
+      const response = await request('GET', '/accounts/net-worth-history');
+      const { points } = (await response.json()) as History;
+
+      expect(response.status).toBe(200);
+      expect(points).toHaveLength(12);
+      expect(points.at(-1)?.date).toBe(today());
+      const dates = points.map((point) => point.date);
+      expect(dates).toEqual([...dates].sort());
+    });
+
+    it('o último ponto é a soma dos saldos das contas ativas', async () => {
+      const checking = await createAccountFor(userId, 'Corrente');
+      const savings = await createAccountFor(userId, 'Reserva', 'SAVINGS');
+      await createAccountFor(userId, 'Cartão', 'CREDIT_CARD');
+      await transactionOn(userId, checking.id, 'INCOME', 5000, addMonths(today(), -2));
+      await transactionOn(userId, savings.id, 'EXPENSE', -700, addMonths(today(), -1));
+
+      const accounts = (await (await request('GET', '/accounts')).json()) as { balance: number }[];
+      const { points } = await getHistory();
+
+      expect(points.at(-1)?.amount).toBe(accounts.reduce((sum, a) => sum + a.balance, 0));
+      expect(points.at(-1)?.amount).toBe(3000 + 5000 - 700);
+    });
+
+    it('a transferência entre contas não muda nenhum ponto', async () => {
+      const from = await createAccountFor(userId, 'Corrente');
+      const to = await createAccountFor(userId, 'Reserva', 'SAVINGS');
+      const date = addMonths(today(), -3);
+      await transactionOn(userId, from.id, 'TRANSFER', -200, date);
+      await transactionOn(userId, to.id, 'TRANSFER', 200, date);
+
+      const { points } = await getHistory();
+
+      expect(points.map((point) => point.amount)).toEqual(Array(12).fill(2000));
+    });
+
+    it('deixa de fora a transação futura', async () => {
+      const account = await createAccountFor(userId, 'Corrente');
+      await transactionOn(userId, account.id, 'EXPENSE', -900, addMonths(today(), 1));
+
+      const { points } = await getHistory();
+
+      expect(points.at(-1)?.amount).toBe(1000);
+    });
+
+    it('deixa de fora a conta arquivada', async () => {
+      await createAccountFor(userId, 'Corrente');
+      const archived = await createAccountFor(userId, 'Antiga');
+      await prisma.account.update({ where: { id: archived.id }, data: { archivedAt: new Date() } });
+
+      const { points } = await getHistory();
+
+      expect(points.map((point) => point.amount)).toEqual(Array(12).fill(1000));
+    });
+
+    it('não conta contas nem transações de outro usuário', async () => {
+      const mine = await createAccountFor(userId, 'Corrente');
+      const theirs = await createAccountFor(otherUserId, 'Da outra');
+      await transactionOn(otherUserId, theirs.id, 'INCOME', 9000, addMonths(today(), -1));
+      await transactionOn(otherUserId, mine.id, 'INCOME', 9000, addMonths(today(), -1));
+
+      const { points } = await getHistory();
+
+      expect(points.map((point) => point.amount)).toEqual(Array(12).fill(1000));
+    });
+  });
+
   describe('PATCH', () => {
     it('edita nome, tipo e saldo inicial', async () => {
       const account = await createAccountFor(userId, 'Conta');
