@@ -1,8 +1,10 @@
 # tino
 
-Gestão financeira pessoal minimalista, com dashboards que mostram de forma clara para onde vai o seu dinheiro.
+Gestão financeira minimalista, com dashboards que mostram de forma clara para onde vai o dinheiro. Reúne contas, categorias, transações e orçamentos em um só lugar, com saldos calculados a partir dos lançamentos e cada valor tratado com precisão de centavos.
 
-> Em desenvolvimento.
+<img src="apps/web/assets/brand/coin-detailed.svg" alt="Logo do tino: moeda com a letra t" width="96">
+
+> Entregas incrementais por milestone: cada funcionalidade é especificada, planejada e coberta por testes automatizados antes do merge. Acompanhe no [roadmap](#roadmap).
 
 ## Stack
 
