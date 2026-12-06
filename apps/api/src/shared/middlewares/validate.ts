@@ -6,10 +6,11 @@ import { NotFoundError, ValidationError } from '@shared/errors/http-error.js';
 type RequestSchemas = {
   body?: ZodType;
   params?: ZodType;
+  query?: ZodType;
 };
 
-// Troca corpo e parâmetros pelo valor validado: texto sem espaços nas pontas, campos extras descartados
-export function validate({ body, params }: RequestSchemas): RequestHandler {
+// Troca corpo, parâmetros e query pelo valor validado: texto sem espaços nas pontas, campos extras descartados
+export function validate({ body, params, query }: RequestSchemas): RequestHandler {
   return (req, _res, next) => {
     if (params) {
       const result = params.safeParse(req.params);
@@ -22,6 +23,13 @@ export function validate({ body, params }: RequestSchemas): RequestHandler {
       const result = body.safeParse(req.body ?? {});
       if (!result.success) throw new ValidationError(firstMessage(result.error));
       req.body = result.data;
+    }
+
+    if (query) {
+      const result = query.safeParse(req.query);
+      if (!result.success) throw new ValidationError(firstMessage(result.error));
+      // No Express 5, req.query é só getter: a atribuição direta seria ignorada
+      Object.defineProperty(req, 'query', { value: result.data, enumerable: true });
     }
 
     next();

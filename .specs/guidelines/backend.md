@@ -45,10 +45,11 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 
 ## Entrada, saída e erros
 
-- Valide a entrada com o middleware `validate({ body, params })` (`shared/middlewares/validate.ts`) e um schema zod em `<dominio>.schema.ts`. Corpo inválido vira `ValidationError` (400) com a mensagem do primeiro campo; o valor validado substitui `req.body`/`req.params` (texto com `trim`, campos extras descartados, então um `userId` no corpo nunca chega ao service).
+- Valide a entrada com o middleware `validate({ body, params, query })` (`shared/middlewares/validate.ts`) e um schema zod em `<dominio>.schema.ts`. Corpo inválido vira `ValidationError` (400) com a mensagem do primeiro campo; o valor validado substitui `req.body`/`req.params`/`req.query` (texto com `trim`, campos extras descartados, então um `userId` no corpo nunca chega ao service).
 - **Regra que o web também valida** (limites, tipos, mensagens) fica em constantes de `@repo/shared` (ex.: `accounts.ts`); cada app monta o próprio schema com elas.
 - **Schema zod mora num arquivo `.schema.ts` só dele**, também fora dos módulos (`shared/config/env.schema.ts`). Quem valida importa o schema; o teste do schema é o `.schema.spec.ts` ao lado.
-- Paginação e ordenação ficam num helper único em `shared/`. Crie no primeiro uso; depois, não reimplemente.
+- **Query** inválida também é `ValidationError` (400). No Express 5, `req.query` é só getter: o `validate` grava o valor convertido com `Object.defineProperty`, e o controller lê `req.query` já tipado pelo schema.
+- **Paginação** é por `offset`, com o helper único de `shared/pagination/pagination.ts`: `offsetSchema` na query, `pageQuery(offset, size)` no `findMany` (busca uma linha a mais) e `toPage` para devolver `{ items, nextOffset }` (`null` no fim). A ordenação tem sempre um desempate único (`id`) para não variar entre páginas. Não reimplemente.
 - Erros: lance as classes de `shared/errors/http-error.ts` — `ValidationError` (400), `NotFoundError` (404) e `ConflictError` (409, ex.: nome repetido, exclusão bloqueada), sobre a base `HttpError(status, message)`; status novo ganha classe nova no mesmo arquivo. O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
 - Teste de rota sobe o servidor real com `startTestServer({ devUserEmail })` (`shared/testing/test-server.ts`) e chama com `fetch`; o usuário é criado pelo teste.
 - Mudar rota, payload ou código de erro é mudança de contrato: precisa estar no plano e ter autorização.
