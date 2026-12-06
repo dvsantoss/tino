@@ -2,7 +2,12 @@ import { TRANSACTION_MESSAGES } from '@repo/shared';
 import { describe, expect, it } from 'vitest';
 import type { ZodType } from 'zod';
 
-import { createTransactionSchema } from '@modules/transactions/transactions.schema.js';
+import {
+  createTransactionSchema,
+  listTransactionsSchema,
+  periodSchema,
+} from '@modules/transactions/transactions.schema.js';
+import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
 
 const ACCOUNT_ID = '0192f2c0-0000-7000-8000-000000000001';
 const CATEGORY_ID = '0192f2c0-0000-7000-8000-000000000002';
@@ -98,6 +103,48 @@ describe('createTransactionSchema', () => {
     );
     expect(errorOf(createTransactionSchema, { ...VALID, categoryId: '' })).toBe(
       TRANSACTION_MESSAGES.categoryRequired,
+    );
+  });
+});
+
+describe('periodSchema', () => {
+  it('aceita um intervalo de dias, inclusive de um dia só', () => {
+    expect(periodSchema.parse({ from: '2026-12-01', to: '2026-12-31' })).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
+    expect(periodSchema.parse({ from: '2026-12-06', to: '2026-12-06' }).to).toBe('2026-12-06');
+  });
+
+  it.each([
+    ['sem from', { to: '2026-12-31' }],
+    ['sem to', { from: '2026-12-01' }],
+    ['dia inexistente', { from: '2026-02-30', to: '2026-03-31' }],
+    ['fora do formato', { from: '01/12/2026', to: '2026-12-31' }],
+    ['invertido', { from: '2026-12-31', to: '2026-12-01' }],
+    ['repetido na query', { from: ['2026-12-01', '2026-12-02'], to: '2026-12-31' }],
+  ])('recusa período %s', (_, input) => {
+    expect(errorOf(periodSchema, input)).toBe(TRANSACTION_MESSAGES.periodInvalid);
+  });
+});
+
+describe('listTransactionsSchema', () => {
+  const PERIOD = { from: '2026-12-01', to: '2026-12-31' };
+
+  it('converte o offset e usa 0 quando ausente', () => {
+    expect(listTransactionsSchema.parse({ ...PERIOD, offset: '50' })).toEqual({
+      ...PERIOD,
+      offset: 50,
+    });
+    expect(listTransactionsSchema.parse(PERIOD).offset).toBe(0);
+  });
+
+  it('recusa offset inválido e período invertido', () => {
+    expect(errorOf(listTransactionsSchema, { ...PERIOD, offset: '-1' })).toBe(
+      PAGINATION_MESSAGES.offsetInvalid,
+    );
+    expect(errorOf(listTransactionsSchema, { from: PERIOD.to, to: PERIOD.from })).toBe(
+      TRANSACTION_MESSAGES.periodInvalid,
     );
   });
 });

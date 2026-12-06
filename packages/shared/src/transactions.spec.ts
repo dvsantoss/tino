@@ -6,6 +6,7 @@ import {
   MAX_TRANSACTION_AMOUNT,
   TRANSACTION_MESSAGES,
   TRANSACTION_TYPES,
+  TRANSACTIONS_PAGE_SIZE,
 } from './transactions.ts';
 
 const NBSP = '\u00A0';
@@ -26,5 +27,9 @@ describe('transactions', () => {
   it('monta as mensagens com os limites', () => {
     expect(TRANSACTION_MESSAGES.amountTooLarge).toBe(`O valor máximo é R$${NBSP}10.000.000,00.`);
     expect(TRANSACTION_MESSAGES.descriptionTooLong).toBe('Use até 80 caracteres.');
+  });
+
+  it('pagina o extrato de 50 em 50', () => {
+    expect(TRANSACTIONS_PAGE_SIZE).toBe(50);
   });
 });

@@ -15,6 +15,9 @@ export const MAX_TRANSACTION_AMOUNT = 1_000_000_000;
 
 export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 80;
 
+// Linhas por página do extrato
+export const TRANSACTIONS_PAGE_SIZE = 50;
+
 // Regras iguais no formulário e na API: as duas validações usam estas mensagens
 export const TRANSACTION_MESSAGES = {
   typeRequired: 'Escolha entre despesa e receita.',
@@ -32,4 +35,5 @@ export const TRANSACTION_MESSAGES = {
     INCOME: 'Escolha uma categoria de receita.',
   },
   categoryNotFound: 'Categoria não encontrada.',
+  periodInvalid: 'Informe um período válido.',
 } as const;

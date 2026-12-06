@@ -9,6 +9,7 @@ export type DateFormat =
   | 'shortWeekday'
   | 'longDay'
   | 'month'
+  | 'monthYear'
   | 'shortMonth'
   | 'shortMonthYear';
 
@@ -44,6 +45,7 @@ const FORMATS: Record<DateFormat, (parts: DateParts, date: IsoDate) => string> =
     `${SHORT_WEEKDAYS[dayOfWeek(date)]} · ${day} ${SHORT_MONTHS[month - 1]}`,
   longDay: ({ month, day }) => `${day === 1 ? '1º' : day} de ${MONTHS[month - 1]}`,
   month: ({ month }) => MONTHS[month - 1] ?? '',
+  monthYear: ({ year, month }) => `${MONTHS[month - 1]} ${year}`,
   shortMonth: ({ month }) => SHORT_MONTHS[month - 1] ?? '',
   shortMonthYear: ({ year, month }) => `${SHORT_MONTHS[month - 1]} ${year}`,
 };

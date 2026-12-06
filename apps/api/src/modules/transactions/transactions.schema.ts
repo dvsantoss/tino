@@ -7,6 +7,8 @@ import {
 } from '@repo/shared';
 import { z } from 'zod';
 
+import { offsetSchema } from '@shared/pagination/pagination.js';
+
 const type = z.enum(ENTRY_TYPES, { error: TRANSACTION_MESSAGES.typeRequired });
 
 // Centavos positivos: o sinal vem do tipo e é aplicado no service
@@ -43,3 +45,21 @@ export const createTransactionSchema = z.object({
 });
 
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+
+const periodDate = z
+  .string({ error: TRANSACTION_MESSAGES.periodInvalid })
+  .refine(isIsoDate, TRANSACTION_MESSAGES.periodInvalid);
+
+// Intervalo fechado de dias; 'YYYY-MM-DD' compara certo como texto
+const period = { from: periodDate, to: periodDate };
+const isOrdered = ({ from, to }: { from: string; to: string }) => from <= to;
+
+export const periodSchema = z.object(period).refine(isOrdered, TRANSACTION_MESSAGES.periodInvalid);
+
+export const listTransactionsSchema = z
+  .object({ ...period, offset: offsetSchema })
+  .refine(isOrdered, TRANSACTION_MESSAGES.periodInvalid);
+
+export type PeriodInput = z.infer<typeof periodSchema>;
+
+export type ListTransactionsInput = z.infer<typeof listTransactionsSchema>;

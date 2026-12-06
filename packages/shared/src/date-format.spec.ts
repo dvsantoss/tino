@@ -16,6 +16,7 @@ describe.each(TIME_ZONES)('formatDate com a máquina em %s', (timeZone) => {
     ['shortWeekday', 'Sáb · 21 nov', 'Dom · 1 nov'],
     ['longDay', '21 de novembro', '1º de novembro'],
     ['month', 'novembro', 'novembro'],
+    ['monthYear', 'novembro 2026', 'novembro 2026'],
     ['shortMonth', 'nov', 'nov'],
     ['shortMonthYear', 'nov 2026', 'nov 2026'],
   ])('%s: 2026-11-21 → %j e 2026-11-01 → %j', (format, day21, day1) => {

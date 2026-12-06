@@ -10,6 +10,7 @@ import { validate } from '@shared/middlewares/validate.js';
 
 const body = z.object({ name: z.string().trim().min(1, 'Informe o nome.') });
 const params = z.object({ id: z.uuid('Não encontrado.') });
+const query = z.object({ page: z.coerce.number('Página inválida.').int('Página inválida.') });
 
 describe('validate', () => {
   let server: Server;
@@ -20,6 +21,9 @@ describe('validate', () => {
     app.use(express.json());
     app.post('/items/:id', validate({ body, params }), (req, res) => {
       res.json({ body: req.body as unknown, params: req.params });
+    });
+    app.get('/items', validate({ query }), (req, res) => {
+      res.json({ query: req.query });
     });
     app.use(errorHandler);
     server = app.listen(0);
@@ -66,5 +70,19 @@ describe('validate', () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ message: 'Não encontrado.' });
+  });
+
+  it('troca a query pelo valor validado e convertido', async () => {
+    const response = await fetch(`${baseUrl}/items?page=2&extra=1`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ query: { page: 2 } });
+  });
+
+  it('responde 400 com a primeira mensagem quando a query é inválida', async () => {
+    const response = await fetch(`${baseUrl}/items?page=abc`);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ message: 'Página inválida.' });
   });
 });
