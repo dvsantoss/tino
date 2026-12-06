@@ -41,5 +41,6 @@
       "prettier --write"
     ],
     "*.{json,md,yml,yaml,css}": "prettier --write"
-  }
+  },
+  "license": "MIT"
 }

@@ -115,3 +115,7 @@ feat/12-cadastro-de-contas
 | `chore` | Configuração, dependências, ajustes internos |
 
 O tipo é o mesmo usado no início da mensagem de commit (`feat: adiciona cadastro de contas`).
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
