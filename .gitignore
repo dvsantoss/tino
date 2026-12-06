@@ -1,0 +1,23 @@
+# Dependências
+node_modules/
+
+# Builds
+dist/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Client gerado pelo Prisma (recriado no pnpm install)
+**/src/generated/
+
+# Testes
+coverage/
+
+# Variáveis de ambiente (só o .env.example é versionado)
+.env
+.env.*
+!.env.example
+
+# Sistema e editores
+.DS_Store
+*.log

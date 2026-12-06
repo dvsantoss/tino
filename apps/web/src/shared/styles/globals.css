@@ -1,0 +1,129 @@
+@import 'tailwindcss';
+
+/* Único lugar com cor em hex no web: componentes usam as classes geradas daqui */
+@theme {
+  /* Só existem as cores, sombras e cantos do design: sem paleta padrão, sombra ou arredondamento */
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --animate-coin-spin: coin-spin 4s ease-in-out infinite;
+  --drop-shadow-*: initial;
+  --radius-*: initial;
+
+  --color-ink: #16181d; /* Tinta */
+  --color-paper: #f2f1ee; /* Papel */
+  --color-mist: #c8c4ba; /* Névoa */
+  --color-muted: #66635d; /* Cinza de apoio; o design usa #6B6862, escurecido pelo contraste */
+  --color-prose: #45433e; /* Texto corrido */
+  --color-line: #d6d2c8; /* Linha */
+  --color-positive: #17794a; /* Positivo */
+  --color-alert: #b4411a; /* Alerta */
+  --color-surplus: #2e62b0; /* Azul: resultado positivo, "fechar no azul" */
+  --color-surface: #e8e6e0; /* Superfície */
+  --color-surface-active: #e2dfd7; /* Superfície ativa */
+  --color-caution: #9a5b0b; /* Atenção */
+  --color-hatch: #a39e92; /* Hachura: só desenho, nunca texto (abaixo de 4,5:1) */
+}
+
+/* Giro de moeda: uma volta em Y e uma pausa */
+@keyframes coin-spin {
+  0% {
+    transform: rotateY(0deg);
+  }
+  55%,
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+/* inline: as variáveis do next/font só existem no <html>, então a classe referencia, não copia */
+@theme inline {
+  --font-*: initial;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+@utility type-page-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+@utility type-section-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* Sem tamanho: cada tela completa com text-[…] */
+@utility type-figure {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+@utility type-label {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+@utility type-data {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-note {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer base {
+  :root {
+    /* Tab bar: 22px do design ou a área do gesto do iPhone, o que for maior */
+    --tab-bar-bottom-padding: max(22px, env(safe-area-inset-bottom));
+    /* Borda 1px + respiro 8px + item 52px; o conteúdo reserva essa altura para não ficar atrás */
+    --tab-bar-height: calc(61px + var(--tab-bar-bottom-padding));
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}

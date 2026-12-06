@@ -1,0 +1,22 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+
+# Plugins do eslint-config-next ainda declaram só ESLint <=9, mas rodam no 10
+# via fixupPluginRules do próprio Next (verificado com regras de React, hooks e Next)
+peerDependencyRules:
+  allowedVersions:
+    eslint-plugin-import>eslint: '10'
+    eslint-plugin-jsx-a11y>eslint: '10'
+    eslint-plugin-react>eslint: '10'
+
+# Versões únicas para todo o monorepo (referenciadas como "catalog:")
+catalog:
+  '@types/node': ^22.20.5
+  typescript: ~6.0.3
+  vitest: ^5.1.1

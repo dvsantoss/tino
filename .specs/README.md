@@ -50,7 +50,8 @@ Correção pequena e óbvia, ajuste de texto, atualização de dependência sem 
 
 ## Como começar uma feature
 
-1. Crie `.specs/features/<issue>-<slug>/` e copie `templates/spec.md`.
-2. Preencha a spec a partir da issue e das telas do design; leve as dúvidas ao dev.
-3. Com a spec aprovada, copie e preencha `plan.md`; depois `tasks.md`.
-4. Ao implementar, copie `implementation.md` e atualize-o a cada sessão.
+1. **Crie a branch da feature antes de criar a spec**: `git checkout -b feat/<issue>-<slug>` (mesmo `<issue>-<slug>` da pasta, ex.: `feat/11-tela-de-contas`), a partir da `develop`. Spec, plano e código ficam todos nela.
+2. Crie `.specs/features/<issue>-<slug>/` e copie `templates/spec.md`.
+3. Preencha a spec a partir da issue e das telas do design; leve as dúvidas ao dev.
+4. Com a spec aprovada, copie e preencha `plan.md`; depois `tasks.md`.
+5. Ao implementar, copie `implementation.md` e atualize-o a cada sessão.

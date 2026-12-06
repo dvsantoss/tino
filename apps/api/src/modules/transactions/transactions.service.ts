@@ -1,0 +1,237 @@
+import type { Transaction as TransactionRecord } from '@repo/database';
+import {
+  fromDbDate,
+  toDbDate,
+  TRANSACTION_MESSAGES,
+  TRANSACTIONS_PAGE_SIZE,
+  type EntryType,
+  type IsoDate,
+  type TransactionType,
+} from '@repo/shared';
+
+import type {
+  CreateTransactionInput,
+  ListTransactionsInput,
+  PeriodInput,
+} from '@modules/transactions/transactions.schema.js';
+import { prisma } from '@shared/database/prisma.js';
+import { NotFoundError, ValidationError } from '@shared/errors/http-error.js';
+import { pageQuery, toPage, type Page } from '@shared/pagination/pagination.js';
+
+export type TransactionResponse = {
+  id: string;
+  type: EntryType;
+  // Com sinal, como no banco: despesa < 0, receita > 0
+  amount: number;
+  date: IsoDate;
+  description: string;
+  accountId: string;
+  categoryId: string;
+};
+
+export async function createTransaction(
+  userId: string,
+  { type, amount, date, description, accountId, categoryId }: CreateTransactionInput,
+): Promise<TransactionResponse> {
+  await findActiveAccount(userId, accountId);
+  const category = await findCategoryOfType(userId, categoryId, type);
+
+  const transaction = await prisma.transaction.create({
+    data: {
+      userId,
+      accountId,
+      categoryId,
+      type,
+      amount: type === 'EXPENSE' ? -amount : amount,
+      date: toDbDate(date),
+      description: description ?? category.label,
+    },
+  });
+
+  return toTransactionResponse(transaction, type, categoryId);
+}
+
+async function findActiveAccount(userId: string, id: string): Promise<void> {
+  const account = await prisma.account.findFirst({ where: { id, userId } });
+  if (!account) throw new NotFoundError(TRANSACTION_MESSAGES.accountNotFound);
+  if (account.archivedAt) throw new ValidationError(TRANSACTION_MESSAGES.accountArchived);
+}
+
+// Categoria ou subcategoria do usuário e do tipo; o rótulo é a descrição padrão ("Lazer › Shows")
+async function findCategoryOfType(
+  userId: string,
+  id: string,
+  type: EntryType,
+): Promise<{ label: string }> {
+  const category = await prisma.category.findFirst({
+    where: { id, userId },
+    include: { parent: { select: { name: true } } },
+  });
+  if (!category) throw new NotFoundError(TRANSACTION_MESSAGES.categoryNotFound);
+  if (category.type !== type)
+    throw new ValidationError(TRANSACTION_MESSAGES.categoryWrongType[type]);
+
+  return { label: categoryLabel(category) };
+}
+
+// "Lazer" ou, na subcategoria, "Lazer › Shows"
+function categoryLabel(category: { name: string; parent: { name: string } | null }): string {
+  return category.parent ? `${category.parent.name} › ${category.name}` : category.name;
+}
+
+function toTransactionResponse(
+  transaction: TransactionRecord,
+  type: EntryType,
+  categoryId: string,
+): TransactionResponse {
+  return {
+    id: transaction.id,
+    type,
+    amount: transaction.amount,
+    date: fromDbDate(transaction.date),
+    description: transaction.description,
+    accountId: transaction.accountId,
+    categoryId,
+  };
+}
+
+type AccountRef = { id: string; name: string };
+
+export type TransactionListItem = {
+  id: string;
+  type: TransactionType;
+  // Com sinal na receita e na despesa; na transferência, o valor transferido, positivo
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  // Só a transferência vem sem categoria
+  category: { label: string; color: string } | null;
+  // Na transferência, a conta de origem
+  account: AccountRef;
+  toAccount: AccountRef | null;
+};
+
+export type TransactionsSummary = {
+  // Centavos positivos
+  income: number;
+  expense: number;
+  incomeCount: number;
+  expenseCount: number;
+  transferCount: number;
+  // Receitas − despesas do dia; null no dia só com transferências
+  days: { date: IsoDate; total: number | null }[];
+};
+
+// O id desempata linhas gravadas no mesmo instante, para a ordem não variar entre páginas
+const LIST_ORDER = [
+  { date: 'desc' as const },
+  { createdAt: 'desc' as const },
+  { id: 'desc' as const },
+];
+
+function inPeriod({ from, to }: PeriodInput) {
+  return { date: { gte: toDbDate(from), lte: toDbDate(to) } };
+}
+
+export async function listTransactions(
+  userId: string,
+  { from, to, offset }: ListTransactionsInput,
+): Promise<Page<TransactionListItem>> {
+  const rows = await prisma.transaction.findMany({
+    // A transferência entra só pela ponta de saída: uma linha por transferência
+    where: { userId, ...inPeriod({ from, to }), NOT: { type: 'TRANSFER', amount: { gt: 0 } } },
+    orderBy: LIST_ORDER,
+    ...pageQuery(offset, TRANSACTIONS_PAGE_SIZE),
+    include: {
+      account: { select: { id: true, name: true } },
+      category: { select: { name: true, color: true, parent: { select: { name: true } } } },
+    },
+  });
+
+  const page = toPage(rows, offset, TRANSACTIONS_PAGE_SIZE);
+  const destinations = await findTransferDestinations(userId, page.items);
+
+  return {
+    nextOffset: page.nextOffset,
+    items: page.items.map((row) => ({
+      id: row.id,
+      type: row.type,
+      amount: row.type === 'TRANSFER' ? -row.amount : row.amount,
+      date: fromDbDate(row.date),
+      description: row.description,
+      note: row.note,
+      category: row.category
+        ? { label: categoryLabel(row.category), color: row.category.color }
+        : null,
+      account: row.account,
+      toAccount: row.transferId ? (destinations.get(row.transferId) ?? null) : null,
+    })),
+  };
+}
+
+// Conta de destino de cada transferência da página, pela ponta de entrada
+async function findTransferDestinations(
+  userId: string,
+  rows: { transferId: string | null }[],
+): Promise<Map<string, AccountRef>> {
+  const transferIds = rows.flatMap((row) => (row.transferId ? [row.transferId] : []));
+  if (transferIds.length === 0) return new Map();
+
+  const incoming = await prisma.transaction.findMany({
+    where: { userId, transferId: { in: transferIds }, amount: { gt: 0 } },
+    select: { transferId: true, account: { select: { id: true, name: true } } },
+  });
+
+  return new Map(
+    incoming.flatMap(({ transferId, account }) => (transferId ? [[transferId, account]] : [])),
+  );
+}
+
+export async function summarizeTransactions(
+  userId: string,
+  period: PeriodInput,
+): Promise<TransactionsSummary> {
+  const where = { userId, ...inPeriod(period) };
+  const [groups, transferCount] = await Promise.all([
+    prisma.transaction.groupBy({
+      by: ['date', 'type'],
+      where,
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+    prisma.transaction.count({ where: { ...where, type: 'TRANSFER', amount: { lt: 0 } } }),
+  ]);
+
+  const summary: TransactionsSummary = {
+    income: 0,
+    expense: 0,
+    incomeCount: 0,
+    expenseCount: 0,
+    transferCount,
+    days: [],
+  };
+  const totals = new Map<IsoDate, number | null>();
+
+  for (const { date, type, _sum, _count } of groups) {
+    const day = fromDbDate(date);
+    if (!totals.has(day)) totals.set(day, null);
+    if (type === 'TRANSFER') continue;
+
+    const amount = _sum.amount ?? 0;
+    totals.set(day, (totals.get(day) ?? 0) + amount);
+    if (type === 'INCOME') {
+      summary.income += amount;
+      summary.incomeCount += _count._all;
+    } else {
+      summary.expense -= amount;
+      summary.expenseCount += _count._all;
+    }
+  }
+
+  summary.days = [...totals]
+    .map(([date, total]) => ({ date, total }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  return summary;
+}

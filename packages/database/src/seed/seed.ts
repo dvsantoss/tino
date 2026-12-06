@@ -1,0 +1,146 @@
+import { addMonths, makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
+
+import { createDefaultCategories } from '../categories/default-categories.js';
+import type { DatabaseClient } from '../client.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import {
+  ACCOUNTS,
+  BUDGETS,
+  SEED_EXTRA_INCOME_CATEGORIES,
+  SEED_SUBCATEGORIES,
+  SEED_USER,
+  type AccountKey,
+} from './fixtures.js';
+import { buildMonths } from './history.js';
+
+export type SeedOptions = { today?: Date };
+
+/** Apaga e recria o usuário de exemplo com 12 meses de dados. Não toca em outros usuários. */
+export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedOptions = {}) {
+  const current = parseIsoDate(appToday(today));
+  const months = buildMonths(current);
+
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.user.deleteMany({ where: { email: SEED_USER.email } });
+      const user = await tx.user.create({ data: SEED_USER });
+      const userId = user.id;
+
+      await createDefaultCategories(tx, userId);
+      const defaults = await tx.category.findMany({ where: { userId } });
+      const categoryIds = new Map(defaults.map((c) => [c.name, c.id]));
+      const colorByName = new Map(defaults.map((c) => [c.name, c.color]));
+      for (const { parent, names } of SEED_SUBCATEGORIES) {
+        for (const name of names) {
+          const sub = await tx.category.create({
+            data: {
+              userId,
+              parentId: categoryIds.get(parent),
+              name,
+              type: 'EXPENSE',
+              color: colorByName.get(parent)!,
+            },
+          });
+          categoryIds.set(name, sub.id);
+        }
+      }
+      for (const income of SEED_EXTRA_INCOME_CATEGORIES) {
+        const created = await tx.category.create({
+          data: { userId, name: income.name, type: 'INCOME', color: income.color },
+        });
+        categoryIds.set(income.name, created.id);
+      }
+      const categoryId = (name: string) => {
+        const id = categoryIds.get(name);
+        if (!id) throw new Error(`Categoria desconhecida no seed: ${name}`);
+        return id;
+      };
+
+      // Contas nascem com saldo inicial 0; o valor certo é calculado no fim
+      const accountIds = {} as Record<AccountKey, string>;
+      for (const [key, account] of Object.entries(ACCOUNTS) as [
+        AccountKey,
+        (typeof ACCOUNTS)[AccountKey],
+      ][]) {
+        const created = await tx.account.create({
+          data: { userId, name: account.name, type: account.type },
+        });
+        accountIds[key] = created.id;
+      }
+
+      const rows: Prisma.TransactionCreateManyInput[] = [];
+      for (const { year, month, expenses, incomes, transfers } of months) {
+        const date = (day: number) => toDbDate(makeIsoDate(year, month, day));
+        for (const e of expenses) {
+          rows.push({
+            userId,
+            accountId: accountIds[e.account],
+            categoryId: categoryId(e.category),
+            type: 'EXPENSE',
+            amount: -e.amount,
+            date: date(e.day),
+            description: e.description,
+            note: e.note ?? null,
+          });
+        }
+        for (const i of incomes) {
+          rows.push({
+            userId,
+            accountId: accountIds[i.account],
+            categoryId: categoryId(i.category),
+            type: 'INCOME',
+            amount: i.amount,
+            date: date(i.day),
+            description: i.description,
+            note: i.note ?? null,
+          });
+        }
+        for (const t of transfers) {
+          if (t.amount === 0) continue;
+          const transferId = crypto.randomUUID();
+          const base = {
+            userId,
+            type: 'TRANSFER' as const,
+            date: date(t.day),
+            description: t.description,
+            note: t.note ?? null,
+            transferId,
+          };
+          rows.push({ ...base, accountId: accountIds[t.from], amount: -t.amount });
+          rows.push({ ...base, accountId: accountIds[t.to], amount: t.amount });
+        }
+      }
+      await tx.transaction.createMany({ data: rows });
+
+      // Saldo inicial = saldo final das telas − soma das transações da conta (RN06)
+      for (const [key, account] of Object.entries(ACCOUNTS) as [
+        AccountKey,
+        (typeof ACCOUNTS)[AccountKey],
+      ][]) {
+        const sum = rows
+          .filter((r) => r.accountId === accountIds[key])
+          .reduce((total, r) => total + r.amount, 0);
+        await tx.account.update({
+          where: { id: accountIds[key] },
+          data: { initialBalance: account.finalBalance - sum },
+        });
+      }
+
+      const firstMonth = addMonths(
+        makeIsoDate(current.year, current.month, 1),
+        -(months.length - 1),
+      );
+      await tx.budget.createMany({
+        data: Object.entries(BUDGETS).map(([name, amount]) => ({
+          userId,
+          categoryId: categoryId(name),
+          startMonth: toDbDate(firstMonth),
+          amount,
+        })),
+      });
+
+      return { userId, transactions: rows.length };
+    },
+    { timeout: 30_000 },
+  );
+}

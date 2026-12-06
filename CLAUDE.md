@@ -2,7 +2,7 @@
 
 Gestão financeira pessoal: contas, categorias, transações, orçamentos e dashboard. Planejamento nas issues do GitHub, por milestone (ver `README.md`).
 
-> Ainda não há código. A arquitetura abaixo é o **alvo**: ao criar os primeiros arquivos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
+> O esqueleto do monorepo já existe (web com a moldura de navegação e páginas vazias, API com `GET /health`, `GET /me` (usuário de desenvolvimento, ver abaixo) e o CRUD de `/accounts` (com saldo atual, histórico de 6 meses e última transação calculados a partir das transações) e `GET /accounts/net-worth-history` (patrimônio dos 11 fins de mês anteriores e de hoje), o CRUD de `/categories` (categorias e subcategorias com lançamentos e total do mês; excluir com transações exige um destino), `POST /transactions` (receita ou despesa, em categoria ou subcategoria; o valor chega positivo e a API grava com o sinal do tipo), `GET /transactions` (extrato do período paginado de 50 em 50, com a transferência numa linha só) e `GET /transactions/summary` (entradas, saídas, contagens e total de cada dia do período), a página Contas com patrimônio (variação e gráfico de 12 meses), lista, composição dos ativos e formulário de conta, a página Categorias com abas, lista, painel enxuto e formulários, a página Transações com o extrato do mês agrupado por dia (resumo, tabela no desktop, lista no celular e "Carregar mais"), o modal Nova transação montado na moldura (botão nas topbars da Visão geral e de Transações, "+" da tab bar e tecla `N`; tela cheia com teclado numérico no celular), o banco `@repo/database` com schema, migration e seed, e os helpers de dinheiro e datas em `@repo/shared`). O restante da arquitetura abaixo é o **alvo**: ao criar arquivos novos, siga-a. Quando algo aqui deixar de bater com o código, atualize este arquivo.
 
 ## Como trabalhamos (SDD)
 
@@ -12,36 +12,43 @@ Toda feature passa por **spec → plano → tarefas → implementação**, com a
 
 **Base** — o que usamos desde o início:
 
-| Camada    | Tecnologia                                   |
-| --------- | -------------------------------------------- |
-| Monorepo  | pnpm workspaces · TypeScript                 |
-| API       | Express 5 · zod · JWT                        |
-| Web       | Next 16 (App Router) · TanStack Query · axios |
-| Banco     | PostgreSQL · Prisma                          |
+| Camada    | Tecnologia                                                  |
+| --------- | ----------------------------------------------------------- |
+| Monorepo  | pnpm workspaces · TypeScript                                |
+| API       | Express 5 · zod · JWT                                       |
+| Web       | Next 16 (App Router) · Tailwind v4 · TanStack Query · axios |
+| Banco     | PostgreSQL · Prisma                                         |
+| Build     | tsdown (API) · `next build` (web)                           |
+| Qualidade | ESLint · Prettier · Vitest · husky + lint-staged            |
 
-**A definir na M0** — necessários, mas ainda sem escolha: runner de testes (Vitest sugerido), biblioteca de estilos (Tailwind, CSS Modules…), hash de senha, ferramenta de build da API. Os componentes de UI são próprios, feitos a partir do design (T03).
+**Versões travadas de propósito:** TypeScript fica na 6.0 enquanto o `typescript-eslint` não aceitar a 7. As versões compartilhadas (`typescript`, `@types/node`, `vitest`) ficam no `catalog:` do `pnpm-workspace.yaml`; nos apps, use `"catalog:"`.
+
+**A definir na M0** — necessário, mas ainda sem escolha: hash de senha. Os componentes de UI são próprios, feitos a partir do design, em `src/shared/components` (T03).
 
 **Candidatas para o futuro** — só entram quando uma feature precisar, com a necessidade justificada no `plan.md` e a autorização "Nova dependência" marcada:
 
-| Tecnologia             | Quando faria sentido                                              |
-| ---------------------- | ----------------------------------------------------------------- |
-| Redis (ioredis)        | Cache do dashboard, se as agregações ficarem lentas               |
-| S3/MinIO               | Anexar comprovantes ou importar extratos em arquivo               |
-| pino + Loki            | Logs estruturados e centralizados, quando houver deploy (até lá, `console`) |
-| Cron (agendador)       | Transações recorrentes ou lembretes de contas a vencer            |
+| Tecnologia       | Quando faria sentido                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| Redis (ioredis)  | Cache do dashboard, se as agregações ficarem lentas                         |
+| S3/MinIO         | Anexar comprovantes ou importar extratos em arquivo                         |
+| pino + Loki      | Logs estruturados e centralizados, quando houver deploy (até lá, `console`) |
+| Cron (agendador) | Transações recorrentes ou lembretes de contas a vencer                      |
 
 ## Arquitetura
 
-**apps/api** — Express 5 + TypeScript ESM. `index.ts` (boot) → `server.ts` (monta routers) → `src/modules/<dominio>/`. Cada módulo segue `*.routes.ts` → `*.controller.ts` → `*.service.ts`, com `*.schema.ts` (zod) e testes `*.spec.ts` colocados ao lado do arquivo testado. Imports usam os aliases `@modules/*` e `@shared/*` **com extensão `.js`** (nodenext).
+**apps/api** — Express 5 + TypeScript ESM. `index.ts` (boot) → `server.ts` (monta routers) → `src/modules/<dominio>/`. Cada módulo segue `*.routes.ts` → `*.controller.ts` → `*.service.ts`, com `*.schema.ts` (zod) e testes `*.spec.ts` colocados ao lado do arquivo testado. Imports usam os aliases `@modules/*` e `@shared/*` **com extensão `.js`** (nodenext). O `server.ts` monta `healthRouter` → `currentUser` → rotas de dados → `errorHandler`; erros são `HttpError` (`shared/errors`) e saem como `{ message }`.
 
-**apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas; a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query sobre `shared/lib/api.ts` (axios; injeta o JWT e limpa a sessão em 401). Sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
+**Usuário atual (até a T08)** — não há login ainda. O middleware `currentUser` (`shared/middlewares/current-user.ts`) busca, a cada requisição, o usuário do e-mail em `DEV_USER_EMAIL` (o do seed) e grava `req.userId`; controllers só leem `req.userId` e services recebem `userId` por parâmetro. A T08 troca esse middleware pela sessão e remove a variável, sem mexer nos módulos. Com `NODE_ENV=production`, a API não sobe. Testes passam o e-mail dos próprios usuários: `startTestServer({ devUserEmail })` (`shared/testing/test-server.ts`).
 
-**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). Começa só com `@repo/database` (Prisma + PostgreSQL; client gerado em `src/generated`). Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
+**apps/web** — Next 16 App Router. `src/app/(app)|(auth)` só monta páginas (o `layout.tsx` de `(app)` monta a moldura: rail, tab bar e `<main>`; cada página põe a própria `Topbar`; rotas em pt-BR, como `/transacoes`); a lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}` e o reaproveitável em `src/shared`. O design de referência é o canvas do Claude Design (ver [`.specs/guidelines/frontend.md`](.specs/guidelines/frontend.md)) e deve ser replicado fielmente. Dados via TanStack Query (`QueryProvider` no layout raiz) sobre `shared/lib/api.ts` (axios com `baseURL: '/api'`, que o `rewrites` do `next.config.ts` repassa para `API_URL`; sem CORS). A partir da T08, o `api.ts` injeta o JWT e limpa a sessão em 401, e a sessão é client-side: JWT em `sessionStorage` + cookie (`shared/lib/session.ts`), e a guarda de rota é o `useEffect` em `app/(app)/layout.tsx` — não há middleware de servidor.
+
+**packages/** — código compartilhado entre os apps, consumido direto do TypeScript (`main: src/index.ts`). `@repo/shared` tem os helpers de dinheiro, datas e períodos e a paleta de categorias (`CATEGORY_COLORS`), usados por web, API e seed; seus imports internos levam extensão `.ts` (o Turbopack não traduz `.js` para `.ts`). `@repo/database` tem o banco (Prisma 7 + PostgreSQL 18 no Docker; client gerado em `src/generated`, fora do git). O CLI se configura em `prisma.config.ts`, que carrega o `.env` com `process.loadEnvFile()`; em runtime o pacote não lê env: a API chama `createPrismaClient(env.DATABASE_URL)`. `createDefaultCategories(db, userId)` cria as categorias padrão do usuário (idempotente); o seed a usa e a T06 vai chamá-la no cadastro. Comandos: `pnpm db:up`, `db:migrate`, `db:seed`, `db:reset`. Uma candidata do futuro que entrar ganha seu próprio pacote (`@repo/cache`, `@repo/storage`…).
 
 ## Regras do domínio
 
-- **Dados são do usuário**: toda leitura e escrita filtra pelo usuário autenticado. Um usuário nunca vê nem altera dado de outro — vale também para ids recebidos na URL.
+- **Dados são do usuário**: toda leitura e escrita filtra pelo usuário autenticado (até a T08, o usuário de desenvolvimento). Um usuário nunca vê nem altera dado de outro — vale também para ids recebidos na URL.
 - **Dinheiro é centavo inteiro** no banco, na API e nos cálculos; vira `R$ 1.234,56` só na exibição.
 - **Data de transação é `YYYY-MM-DD`**, sem hora e sem conversão de fuso.
+- **"Hoje" é o dia em `America/Sao_Paulo`**, em web e API (`today()` de `@repo/shared`).
 
 Detalhes por camada: [`backend.md`](.specs/guidelines/backend.md) · [`frontend.md`](.specs/guidelines/frontend.md).
