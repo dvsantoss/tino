@@ -1,5 +1,9 @@
-import type { EntryType, IsoDate, Period, TransactionType } from '@repo/shared';
+import type { EntryType, IsoDate, TransactionType } from '@repo/shared';
 
+import {
+  toStatementQuery,
+  type StatementFilters,
+} from '@/domains/transactions/utils/statement-filters';
 import { api } from '@/shared/lib/api';
 
 export type Transaction = {
@@ -59,16 +63,21 @@ export type TransactionsSummary = {
   days: { date: IsoDate; total: number | null }[];
 };
 
-export async function listTransactions(period: Period, offset: number): Promise<TransactionPage> {
+export async function listTransactions(
+  filters: StatementFilters,
+  offset: number,
+): Promise<TransactionPage> {
   const { data } = await api.get<TransactionPage>('/transactions', {
-    params: { from: period.start, to: period.end, offset },
+    params: { ...toStatementQuery(filters), offset },
   });
   return data;
 }
 
-export async function getTransactionsSummary(period: Period): Promise<TransactionsSummary> {
+export async function getTransactionsSummary(
+  filters: StatementFilters,
+): Promise<TransactionsSummary> {
   const { data } = await api.get<TransactionsSummary>('/transactions/summary', {
-    params: { from: period.start, to: period.end },
+    params: toStatementQuery(filters),
   });
   return data;
 }

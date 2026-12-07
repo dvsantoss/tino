@@ -38,6 +38,20 @@ export function toCents(text: string): number | null {
   return negative && cents !== 0 ? -cents : cents;
 }
 
+/** Faixa de centavos que um valor digitado na busca cobre, sem sinal; null se não for dinheiro */
+export function amountSearchRange(text: string): { min: number; max: number } | null {
+  // "66," ainda é "66": a vírgula sozinha não fixa nenhuma casa
+  const trimmed = text.trim().replace(/[,.]$/, '');
+  const cents = toCents(trimmed);
+  if (cents === null) return null;
+
+  // As casas não digitadas aceitam qualquer dígito: "66" vai de 66,00 a 66,99
+  const amount = AMOUNT.exec(trimmed)?.[3] ?? '';
+  const fraction = (COMMA_DECIMAL.exec(amount) ?? DOT_DECIMAL.exec(amount))?.[2] ?? '';
+  const min = Math.abs(cents);
+  return { min, max: min + 10 ** (2 - fraction.length) - 1 };
+}
+
 /** Centavos → "R$ 1.234,56", com sinal, centavos e símbolo opcionais */
 export function formatBRL(
   cents: number,

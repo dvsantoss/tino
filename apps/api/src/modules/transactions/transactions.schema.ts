@@ -4,6 +4,8 @@ import {
   MAX_TRANSACTION_AMOUNT,
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   TRANSACTION_MESSAGES,
+  TRANSACTION_SEARCH_MAX_LENGTH,
+  TRANSACTION_TYPES,
 } from '@repo/shared';
 import { z } from 'zod';
 
@@ -56,10 +58,58 @@ const isOrdered = ({ from, to }: { from: string; to: string }) => from <= to;
 
 export const periodSchema = z.object(period).refine(isOrdered, TRANSACTION_MESSAGES.periodInvalid);
 
+const { filtersInvalid, amountRangeInvalid, periodInvalid } = TRANSACTION_MESSAGES;
+
+// Lista separada por vírgula na query ("a,b"), sem repetidos; vazia é o mesmo que ausente
+function commaList<T extends z.ZodType<unknown, string>>(item: T) {
+  return z
+    .string(filtersInvalid)
+    .transform((text) => [...new Set(text.split(',').map((part) => part.trim()))].filter(Boolean))
+    .pipe(z.array(item))
+    .optional()
+    .transform((list) => (list?.length ? list : undefined));
+}
+
+// Centavos sem sinal, vindos da query como texto
+const amountBound = z.coerce
+  .number(filtersInvalid)
+  .int(filtersInvalid)
+  .min(0, filtersInvalid)
+  .max(MAX_TRANSACTION_AMOUNT, filtersInvalid)
+  .optional();
+
+const filters = {
+  ...period,
+  q: z
+    .string(filtersInvalid)
+    .trim()
+    .max(TRANSACTION_SEARCH_MAX_LENGTH, filtersInvalid)
+    .optional()
+    .transform((value) => value || undefined),
+  accounts: commaList(z.uuid(filtersInvalid)),
+  categories: commaList(z.uuid(filtersInvalid)),
+  types: commaList(z.enum(TRANSACTION_TYPES, filtersInvalid)),
+  min: amountBound,
+  max: amountBound,
+};
+
+type FilterBounds = { from: string; to: string; min?: number; max?: number };
+
+const isAmountOrdered = ({ min, max }: FilterBounds) =>
+  min === undefined || max === undefined || min <= max;
+
+export const statementFiltersSchema = z
+  .object(filters)
+  .refine(isOrdered, periodInvalid)
+  .refine(isAmountOrdered, amountRangeInvalid);
+
 export const listTransactionsSchema = z
-  .object({ ...period, offset: offsetSchema })
-  .refine(isOrdered, TRANSACTION_MESSAGES.periodInvalid);
+  .object({ ...filters, offset: offsetSchema })
+  .refine(isOrdered, periodInvalid)
+  .refine(isAmountOrdered, amountRangeInvalid);
 
 export type PeriodInput = z.infer<typeof periodSchema>;
+
+export type StatementFiltersInput = z.infer<typeof statementFiltersSchema>;
 
 export type ListTransactionsInput = z.infer<typeof listTransactionsSchema>;
