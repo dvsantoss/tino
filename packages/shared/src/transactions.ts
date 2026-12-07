@@ -18,6 +18,9 @@ export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 80;
 // Linhas por página do extrato
 export const TRANSACTIONS_PAGE_SIZE = 50;
 
+// O mesmo limite da descrição: buscar mais que isso nunca acharia nada
+export const TRANSACTION_SEARCH_MAX_LENGTH = TRANSACTION_DESCRIPTION_MAX_LENGTH;
+
 // Regras iguais no formulário e na API: as duas validações usam estas mensagens
 export const TRANSACTION_MESSAGES = {
   typeRequired: 'Escolha entre despesa e receita.',
@@ -36,4 +39,7 @@ export const TRANSACTION_MESSAGES = {
   },
   categoryNotFound: 'Categoria não encontrada.',
   periodInvalid: 'Informe um período válido.',
+  periodOrderInvalid: 'A data inicial deve ser anterior à final.',
+  amountRangeInvalid: 'O valor mínimo deve ser menor que o máximo.',
+  filtersInvalid: 'Informe filtros válidos.',
 } as const;

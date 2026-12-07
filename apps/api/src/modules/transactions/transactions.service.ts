@@ -9,10 +9,11 @@ import {
   type TransactionType,
 } from '@repo/shared';
 
+import { buildStatementWhere } from '@modules/transactions/transactions.filters.js';
 import type {
   CreateTransactionInput,
   ListTransactionsInput,
-  PeriodInput,
+  StatementFiltersInput,
 } from '@modules/transactions/transactions.schema.js';
 import { prisma } from '@shared/database/prisma.js';
 import { NotFoundError, ValidationError } from '@shared/errors/http-error.js';
@@ -130,17 +131,12 @@ const LIST_ORDER = [
   { id: 'desc' as const },
 ];
 
-function inPeriod({ from, to }: PeriodInput) {
-  return { date: { gte: toDbDate(from), lte: toDbDate(to) } };
-}
-
 export async function listTransactions(
   userId: string,
-  { from, to, offset }: ListTransactionsInput,
+  { offset, ...filters }: ListTransactionsInput,
 ): Promise<Page<TransactionListItem>> {
   const rows = await prisma.transaction.findMany({
-    // A transferência entra só pela ponta de saída: uma linha por transferência
-    where: { userId, ...inPeriod({ from, to }), NOT: { type: 'TRANSFER', amount: { gt: 0 } } },
+    where: await buildStatementWhere(userId, filters),
     orderBy: LIST_ORDER,
     ...pageQuery(offset, TRANSACTIONS_PAGE_SIZE),
     include: {
@@ -190,25 +186,22 @@ async function findTransferDestinations(
 
 export async function summarizeTransactions(
   userId: string,
-  period: PeriodInput,
+  filters: StatementFiltersInput,
 ): Promise<TransactionsSummary> {
-  const where = { userId, ...inPeriod(period) };
-  const [groups, transferCount] = await Promise.all([
-    prisma.transaction.groupBy({
-      by: ['date', 'type'],
-      where,
-      _sum: { amount: true },
-      _count: { _all: true },
-    }),
-    prisma.transaction.count({ where: { ...where, type: 'TRANSFER', amount: { lt: 0 } } }),
-  ]);
+  // O where já deixa só a ponta de saída da transferência: o grupo TRANSFER é a contagem
+  const groups = await prisma.transaction.groupBy({
+    by: ['date', 'type'],
+    where: await buildStatementWhere(userId, filters),
+    _sum: { amount: true },
+    _count: { _all: true },
+  });
 
   const summary: TransactionsSummary = {
     income: 0,
     expense: 0,
     incomeCount: 0,
     expenseCount: 0,
-    transferCount,
+    transferCount: 0,
     days: [],
   };
   const totals = new Map<IsoDate, number | null>();
@@ -216,7 +209,10 @@ export async function summarizeTransactions(
   for (const { date, type, _sum, _count } of groups) {
     const day = fromDbDate(date);
     if (!totals.has(day)) totals.set(day, null);
-    if (type === 'TRANSFER') continue;
+    if (type === 'TRANSFER') {
+      summary.transferCount += _count._all;
+      continue;
+    }
 
     const amount = _sum.amount ?? 0;
     totals.set(day, (totals.get(day) ?? 0) + amount);

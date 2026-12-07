@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SEARCH_DELAY_MS } from '@/domains/transactions/components/SearchField';
 import { TransactionsScreen } from '@/domains/transactions/components/TransactionsScreen';
 import { TRANSACTIONS_QUERY_KEY } from '@/domains/transactions/hooks/useCreateTransaction';
 import type {
@@ -12,10 +13,12 @@ import type {
   TransactionPage,
   TransactionsSummary,
 } from '@/domains/transactions/services/transactions';
+import { defaultFilters } from '@/domains/transactions/utils/statement-filters';
 import {
   NewTransactionProvider,
   useNewTransaction,
 } from '@/shared/components/layout/NewTransactionContext';
+import { account, category } from '@/shared/testing/fixtures';
 
 const service = vi.hoisted(() => ({
   listTransactions: vi.fn(),
@@ -23,12 +26,31 @@ const service = vi.hoisted(() => ({
   createTransaction: vi.fn(),
 }));
 const media = vi.hoisted(() => ({ isDesktop: true }));
+const navigation = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
+const options = vi.hoisted(() => ({ listAccounts: vi.fn(), listCategories: vi.fn() }));
 
 vi.mock('@/domains/transactions/services/transactions', () => service);
+vi.mock('@/domains/accounts/services/accounts', () => ({ listAccounts: options.listAccounts }));
+vi.mock('@/domains/categories/services/categories', () => ({
+  listCategories: options.listCategories,
+}));
 vi.mock('@/shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.isDesktop }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => navigation.params,
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
+  usePathname: () => '/transacoes',
+}));
+
+const CHECKING_ID = '0192f2c0-0000-7000-8000-000000000001';
+const NUBANK = account({ id: CHECKING_ID, name: 'Nubank' });
 
 const NBSP = ' ';
 const NOVEMBER = { start: '2026-11-01', end: '2026-11-30' };
+const NOVEMBER_FILTERS = defaultFilters(NOVEMBER);
 
 function item(overrides: Partial<TransactionListItem> & Pick<TransactionListItem, 'id'>) {
   return {
@@ -110,6 +132,9 @@ describe('TransactionsScreen', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-25T12:00:00-03:00') });
     media.isDesktop = true;
+    navigation.params = new URLSearchParams();
+    options.listAccounts.mockResolvedValue([NUBANK]);
+    options.listCategories.mockResolvedValue([category({ id: 'food', name: 'Alimentação' })]);
     service.listTransactions.mockResolvedValue(page([MARKET, FESTIVAL, RESERVE, FREELA]));
     service.getTransactionsSummary.mockResolvedValue(SUMMARY);
   });
@@ -123,8 +148,8 @@ describe('TransactionsScreen', () => {
     renderScreen();
 
     const summary = await screen.findByRole('region', { name: 'Resumo' });
-    expect(service.listTransactions).toHaveBeenCalledWith(NOVEMBER, 0);
-    expect(service.getTransactionsSummary).toHaveBeenCalledWith(NOVEMBER);
+    expect(service.listTransactions).toHaveBeenCalledWith(NOVEMBER_FILTERS, 0);
+    expect(service.getTransactionsSummary).toHaveBeenCalledWith(NOVEMBER_FILTERS);
     expect(screen.getByText('Novembro 2026')).toBeTruthy();
     expect(summary.textContent).toContain(`+R$${NBSP}6.850,00`);
     expect(within(summary).getByText('−R$ 4.312,40').className).toContain('text-alert');
@@ -225,7 +250,7 @@ describe('TransactionsScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Carregar mais' }));
 
     await screen.findByText('Padaria');
-    expect(service.listTransactions).toHaveBeenLastCalledWith(NOVEMBER, 2);
+    expect(service.listTransactions).toHaveBeenLastCalledWith(NOVEMBER_FILTERS, 2);
     const saturday = screen.getByRole('columnheader', { name: 'Sábado, 21 nov' }).closest('tbody')!;
     expect(within(saturday).getByText('Ingresso festival')).toBeTruthy();
     expect(within(saturday).getByText('Padaria')).toBeTruthy();
@@ -297,5 +322,124 @@ describe('TransactionsScreen', () => {
 
     await waitFor(() => expect(screen.getByText('Lanche')).toBeTruthy());
     expect(screen.getByRole('columnheader', { name: 'Quarta, 25 nov' })).toBeTruthy();
+  });
+  describe('busca e filtros', () => {
+    it('lê os filtros da URL e manda para as duas consultas', async () => {
+      navigation.params = new URLSearchParams(
+        `busca=mercado&conta=${CHECKING_ID}&tipo=despesa&min=50&de=2026-10-01&ate=2026-10-31`,
+      );
+      renderScreen();
+
+      await screen.findByText('Supermercado');
+      const filters = {
+        ...NOVEMBER_FILTERS,
+        period: { start: '2026-10-01', end: '2026-10-31' },
+        search: 'mercado',
+        accountIds: [CHECKING_ID],
+        types: ['EXPENSE'],
+        minAmount: 5000,
+      };
+      expect(service.listTransactions).toHaveBeenCalledWith(filters, 0);
+      expect(service.getTransactionsSummary).toHaveBeenCalledWith(filters);
+      expect(screen.getByLabelText<HTMLInputElement>('Buscar transações').value).toBe('mercado');
+      expect(screen.getByText('Outubro 2026')).toBeTruthy();
+      expect(await screen.findByText('Conta: Nubank')).toBeTruthy();
+      expect(screen.getByText('Tipo: Despesa')).toBeTruthy();
+      expect(screen.getByText('Valor: a partir de R$ 50')).toBeTruthy();
+      expect(screen.getByRole('button', { name: '+ Categoria' })).toBeTruthy();
+    });
+
+    it('no mês atual sem filtros, o período não tem "×" nem "Limpar filtros"', async () => {
+      renderScreen();
+
+      await screen.findByText('Supermercado');
+      expect(screen.queryByRole('button', { name: 'Voltar ao mês atual' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Limpar filtros' })).toBeNull();
+    });
+
+    it('o "×" remove só aquele filtro e o período volta ao mês atual', async () => {
+      navigation.params = new URLSearchParams(
+        `conta=${CHECKING_ID}&tipo=receita&de=2026-10-01&ate=2026-10-31`,
+      );
+      const { user } = renderScreen();
+
+      await user.click(await screen.findByRole('button', { name: 'Remover filtro de conta' }));
+      expect(navigation.push).toHaveBeenLastCalledWith(
+        '/transacoes?de=2026-10-01&ate=2026-10-31&tipo=receita',
+        { scroll: false },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Voltar ao mês atual' }));
+      expect(navigation.push).toHaveBeenLastCalledWith(
+        `/transacoes?conta=${CHECKING_ID}&tipo=receita`,
+        { scroll: false },
+      );
+    });
+
+    it('"Limpar filtros" volta à URL limpa', async () => {
+      navigation.params = new URLSearchParams('busca=mercado&tipo=receita');
+      const { user } = renderScreen();
+
+      await user.click(await screen.findByRole('button', { name: 'Limpar filtros' }));
+
+      expect(navigation.push).toHaveBeenLastCalledWith('/transacoes', { scroll: false });
+    });
+
+    it('busca depois da pausa na digitação, sem criar passo no histórico', async () => {
+      const { user } = renderScreen();
+      await screen.findByText('Supermercado');
+
+      await user.type(screen.getByLabelText('Buscar transações'), 'café');
+
+      expect(navigation.replace).not.toHaveBeenCalled();
+      await waitFor(
+        () =>
+          expect(navigation.replace).toHaveBeenCalledWith('/transacoes?busca=caf%C3%A9', {
+            scroll: false,
+          }),
+        { timeout: SEARCH_DELAY_MS * 4 },
+      );
+      expect(navigation.replace).toHaveBeenCalledTimes(1);
+      expect(navigation.push).not.toHaveBeenCalled();
+    });
+
+    it('o chip abre o modal e "Aplicar" leva o filtro para a URL', async () => {
+      const { user } = renderScreen();
+
+      await user.click(await screen.findByRole('button', { name: '+ Tipo' }));
+      await user.click(screen.getByLabelText('Despesa'));
+      await user.click(screen.getAllByRole('button', { name: 'Aplicar' }).at(-1)!);
+
+      expect(navigation.push).toHaveBeenLastCalledWith('/transacoes?tipo=despesa', {
+        scroll: false,
+      });
+    });
+
+    it('sem resultado com filtros, oferece limpar em vez de lançar', async () => {
+      navigation.params = new URLSearchParams('busca=nada');
+      service.listTransactions.mockResolvedValue(page([]));
+      service.getTransactionsSummary.mockResolvedValue({ ...SUMMARY, days: [] });
+      const { user } = renderScreen();
+
+      const message = await screen.findByText('Nenhuma transação encontrada.');
+      await user.click(
+        within(message.parentElement!).getByRole('button', { name: 'Limpar filtros' }),
+      );
+
+      expect(navigation.push).toHaveBeenLastCalledWith('/transacoes', { scroll: false });
+    });
+
+    it('no celular, o botão "Filtros" abre o modal e os chips não têm "+ Valor"', async () => {
+      media.isDesktop = false;
+      const { user } = renderScreen();
+
+      await screen.findByText('Supermercado');
+      expect(screen.getByRole('button', { name: '+ Conta' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: '+ Valor' })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'Filtros' }));
+      expect(screen.getByRole('heading', { name: 'Filtros' })).toBeTruthy();
+      expect(screen.getByLabelText('De (R$)')).toBeTruthy();
+    });
   });
 });

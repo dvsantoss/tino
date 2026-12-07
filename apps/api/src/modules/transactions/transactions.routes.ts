@@ -8,7 +8,7 @@ import {
 import {
   createTransactionSchema,
   listTransactionsSchema,
-  periodSchema,
+  statementFiltersSchema,
 } from '@modules/transactions/transactions.schema.js';
 import { validate } from '@shared/middlewares/validate.js';
 
@@ -23,7 +23,7 @@ transactionsRouter.get(
 // Antes de qualquer /transactions/:id, para "summary" não ser lido como id
 transactionsRouter.get(
   '/transactions/summary',
-  validate({ query: periodSchema }),
+  validate({ query: statementFiltersSchema }),
   getTransactionsSummary,
 );
 

@@ -6,6 +6,7 @@ import {
   createTransactionSchema,
   listTransactionsSchema,
   periodSchema,
+  statementFiltersSchema,
 } from '@modules/transactions/transactions.schema.js';
 import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
 
@@ -146,5 +147,76 @@ describe('listTransactionsSchema', () => {
     expect(errorOf(listTransactionsSchema, { from: PERIOD.to, to: PERIOD.from })).toBe(
       TRANSACTION_MESSAGES.periodInvalid,
     );
+  });
+});
+
+describe('statementFiltersSchema', () => {
+  const PERIOD = { from: '2026-12-01', to: '2026-12-31' };
+  const OTHER_ID = '0192f2c0-0000-7000-8000-000000000003';
+
+  it('sem filtros, devolve só o período', () => {
+    expect(statementFiltersSchema.parse(PERIOD)).toEqual(PERIOD);
+  });
+
+  it('lê as listas separadas por vírgula, sem repetidos nem vazios', () => {
+    expect(
+      statementFiltersSchema.parse({
+        ...PERIOD,
+        accounts: `${ACCOUNT_ID}, ${OTHER_ID},${ACCOUNT_ID},`,
+        categories: CATEGORY_ID,
+        types: 'EXPENSE,TRANSFER',
+      }),
+    ).toEqual({
+      ...PERIOD,
+      accounts: [ACCOUNT_ID, OTHER_ID],
+      categories: [CATEGORY_ID],
+      types: ['EXPENSE', 'TRANSFER'],
+    });
+  });
+
+  it('trata lista e busca vazias como ausentes', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, accounts: '', q: '   ' })).toEqual(PERIOD);
+  });
+
+  it('converte a faixa de valor, aceitando só um dos limites e limites iguais', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, min: '5000', max: '20000' })).toMatchObject({
+      min: 5000,
+      max: 20000,
+    });
+    expect(statementFiltersSchema.parse({ ...PERIOD, max: '0' }).max).toBe(0);
+    expect(statementFiltersSchema.parse({ ...PERIOD, min: '100', max: '100' }).min).toBe(100);
+  });
+
+  it('apara a busca', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, q: '  café ' }).q).toBe('café');
+  });
+
+  it.each([
+    ['conta malformada', { accounts: 'abc' }],
+    ['categoria malformada', { categories: `${CATEGORY_ID},x` }],
+    ['tipo desconhecido', { types: 'EXPENSE,LOAN' }],
+    ['lista repetida na query', { accounts: [ACCOUNT_ID, OTHER_ID] }],
+    ['valor negativo', { min: '-1' }],
+    ['valor com centavo quebrado', { max: '10.5' }],
+    ['valor que não é número', { min: 'abc' }],
+    ['busca longa demais', { q: 'a'.repeat(81) }],
+  ])('recusa %s', (_, input) => {
+    expect(errorOf(statementFiltersSchema, { ...PERIOD, ...input })).toBe(
+      TRANSACTION_MESSAGES.filtersInvalid,
+    );
+  });
+
+  it('recusa mínimo maior que o máximo', () => {
+    expect(errorOf(statementFiltersSchema, { ...PERIOD, min: '200', max: '100' })).toBe(
+      TRANSACTION_MESSAGES.amountRangeInvalid,
+    );
+  });
+
+  it('a lista soma os mesmos filtros ao offset', () => {
+    expect(listTransactionsSchema.parse({ ...PERIOD, offset: '50', types: 'INCOME' })).toEqual({
+      ...PERIOD,
+      offset: 50,
+      types: ['INCOME'],
+    });
   });
 });

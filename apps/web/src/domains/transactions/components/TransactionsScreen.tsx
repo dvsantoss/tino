@@ -1,18 +1,28 @@
 'use client';
 
-import { monthPeriod, today, type Period } from '@repo/shared';
 import { useState } from 'react';
 
+import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
+import { useCategories } from '@/domains/categories/hooks/useCategories';
+import { FiltersButton } from '@/domains/transactions/components/FiltersButton';
+import { FiltersDialog } from '@/domains/transactions/components/FiltersDialog';
+import type { FilterSection } from '@/domains/transactions/components/filters/sections';
 import { NewTransactionButton } from '@/domains/transactions/components/NewTransactionButton';
-import { PeriodChip } from '@/domains/transactions/components/PeriodChip';
+import { StatementToolbar } from '@/domains/transactions/components/StatementToolbar';
 import { TransactionList } from '@/domains/transactions/components/TransactionList';
 import { TransactionsEmptyState } from '@/domains/transactions/components/TransactionsEmptyState';
 import { TransactionsSummary } from '@/domains/transactions/components/TransactionsSummary';
 import { TransactionTable } from '@/domains/transactions/components/TransactionTable';
+import { useStatementFilters } from '@/domains/transactions/hooks/useStatementFilters';
 import { useTransactionList } from '@/domains/transactions/hooks/useTransactionList';
 import { useTransactionsSummary } from '@/domains/transactions/hooks/useTransactionsSummary';
 import type { TransactionsSummary as Summary } from '@/domains/transactions/services/transactions';
 import { groupStatementDays } from '@/domains/transactions/utils/statement-days';
+import {
+  hasNarrowingFilters,
+  isFullMonth,
+  type StatementFilters,
+} from '@/domains/transactions/utils/statement-filters';
 import { Button } from '@/shared/components/Button';
 import { Topbar } from '@/shared/components/layout/Topbar';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
@@ -20,23 +30,44 @@ import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 const DESKTOP_QUERY = '(min-width: 768px)';
 
 export function TransactionsScreen() {
-  // Fixo enquanto a tela está aberta: a chave das consultas não muda à meia-noite
-  const [period] = useState<Period>(() => monthPeriod(today()));
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
-  const list = useTransactionList(period);
-  const summary = useTransactionsSummary(period);
+  const { filters, currentMonth, apply, clear, setSearch } = useStatementFilters();
+  const [openSection, setOpenSection] = useState<FilterSection | null>(null);
+  // Opções do modal e nomes dos chips; o extrato não espera por elas
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const list = useTransactionList(filters);
+  const summary = useTransactionsSummary(filters);
 
   // Falha só no "Carregar mais" não derruba a tela: as páginas carregadas continuam
   const isError = (list.isError && !list.isFetchNextPageError) || summary.isError;
   const isPending = !isError && (list.isPending || summary.isPending);
+  // Resultado anterior na tela enquanto o novo filtro carrega
+  const isRefreshing = list.isPlaceholderData || summary.isPlaceholderData;
 
   return (
     <>
-      <Topbar title="Transações" actions={<NewTransactionButton />} />
+      <Topbar
+        title="Transações"
+        actions={
+          <>
+            <FiltersButton onClick={() => setOpenSection('period')} />
+            <NewTransactionButton />
+          </>
+        }
+      />
 
-      <div className="px-5 pt-3.5 md:border-b md:border-line md:px-8 md:py-3.5">
-        <PeriodChip period={period} isDesktop={isDesktop} />
-      </div>
+      <StatementToolbar
+        filters={filters}
+        currentMonth={currentMonth}
+        accounts={accounts.data ?? []}
+        categories={categories.data ?? []}
+        isDesktop={isDesktop}
+        onOpen={setOpenSection}
+        onApply={apply}
+        onClear={clear}
+        onSearch={setSearch}
+      />
 
       {isPending && (
         <p role="status" className="type-body px-5 pt-7.5 text-muted md:px-8">
@@ -60,7 +91,9 @@ export function TransactionsScreen() {
 
       {!isPending && !isError && list.data && summary.data && (
         <StatementContent
-          period={period}
+          filters={filters}
+          isRefreshing={isRefreshing}
+          onClearFilters={clear}
           isDesktop={isDesktop}
           summary={summary.data}
           items={list.data.pages.flatMap((page) => page.items)}
@@ -70,12 +103,27 @@ export function TransactionsScreen() {
           onLoadMore={() => void list.fetchNextPage()}
         />
       )}
+
+      <FiltersDialog
+        section={openSection}
+        filters={filters}
+        currentMonth={currentMonth}
+        accounts={accounts.data ?? []}
+        categories={categories.data ?? []}
+        onApply={(next) => {
+          apply(next);
+          setOpenSection(null);
+        }}
+        onClose={() => setOpenSection(null)}
+      />
     </>
   );
 }
 
 type StatementContentProps = {
-  period: Period;
+  filters: StatementFilters;
+  isRefreshing: boolean;
+  onClearFilters: () => void;
   isDesktop: boolean;
   summary: Summary;
   items: Parameters<typeof groupStatementDays>[0];
@@ -86,7 +134,9 @@ type StatementContentProps = {
 };
 
 function StatementContent({
-  period,
+  filters,
+  isRefreshing,
+  onClearFilters,
   isDesktop,
   summary,
   items,
@@ -95,12 +145,21 @@ function StatementContent({
   isFetchNextPageError,
   onLoadMore,
 }: StatementContentProps) {
-  if (items.length === 0) return <TransactionsEmptyState period={period} />;
+  if (items.length === 0) {
+    // Só o mês inteiro sem outros filtros é "o mês vazio"; o resto é "nada encontrado"
+    const isPlainMonth = isFullMonth(filters.period) && !hasNarrowingFilters(filters);
+    return (
+      <TransactionsEmptyState
+        period={filters.period}
+        onClearFilters={isPlainMonth ? undefined : onClearFilters}
+      />
+    );
+  }
 
   const days = groupStatementDays(items, summary.days);
 
   return (
-    <>
+    <div aria-busy={isRefreshing || undefined}>
       <TransactionsSummary summary={summary} isDesktop={isDesktop} />
       {isDesktop ? <TransactionTable days={days} /> : <TransactionList days={days} />}
 
@@ -116,6 +175,6 @@ function StatementContent({
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

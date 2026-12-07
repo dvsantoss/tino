@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import type {
   CreateTransactionInput,
   ListTransactionsInput,
-  PeriodInput,
+  StatementFiltersInput,
 } from '@modules/transactions/transactions.schema.js';
 import {
   createTransaction,
@@ -25,5 +25,5 @@ export async function getTransactions(req: Request, res: Response) {
 }
 
 export async function getTransactionsSummary(req: Request, res: Response) {
-  res.json(await summarizeTransactions(req.userId, req.query as unknown as PeriodInput));
+  res.json(await summarizeTransactions(req.userId, req.query as unknown as StatementFiltersInput));
 }
