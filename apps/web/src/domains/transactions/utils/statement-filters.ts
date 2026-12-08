@@ -32,6 +32,9 @@ export const FILTER_PARAMS = {
   max: 'max',
 } as const;
 
+// A transação aberta no detalhe; mora na URL ao lado dos filtros
+export const DETAIL_PARAM = 'transacao';
+
 const TYPE_SLUGS: Record<TransactionType, string> = {
   INCOME: 'receita',
   EXPENSE: 'despesa',
@@ -85,6 +88,12 @@ export function parseStatementFilters(
   };
 }
 
+// Id malformado é ignorado como os filtros inválidos
+export function parseDetailId(params: ReadableParams): string | null {
+  const id = params.get(DETAIL_PARAM)?.trim() ?? '';
+  return UUID.test(id) ? id : null;
+}
+
 function parsePeriod(from: string, to: string): Period | null {
   if (!isIsoDate(from) || !isIsoDate(to) || from > to) return null;
   return { start: from, end: to };
@@ -112,7 +121,11 @@ function formatAmountParam(cents: number): string {
 }
 
 // O padrão (mês atual, sem filtros) fica fora: a URL limpa é /transacoes
-export function serializeStatementFilters(filters: StatementFilters, currentMonth: Period): string {
+export function serializeStatementFilters(
+  filters: StatementFilters,
+  currentMonth: Period,
+  detailId: string | null = null,
+): string {
   const entries: [string, string][] = [];
   const add = (name: string, value: string) => {
     if (value) entries.push([name, value]);
@@ -128,6 +141,7 @@ export function serializeStatementFilters(filters: StatementFilters, currentMont
   add(FILTER_PARAMS.types, filters.types.map((type) => TYPE_SLUGS[type]).join(','));
   if (filters.minAmount !== null) add(FILTER_PARAMS.min, formatAmountParam(filters.minAmount));
   if (filters.maxAmount !== null) add(FILTER_PARAMS.max, formatAmountParam(filters.maxAmount));
+  add(DETAIL_PARAM, detailId ?? '');
 
   // A vírgula das listas fica legível; o resto é codificado
   return entries

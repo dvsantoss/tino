@@ -4,6 +4,7 @@ import {
   MAX_TRANSACTION_AMOUNT,
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   TRANSACTION_MESSAGES,
+  TRANSACTION_NOTE_MAX_LENGTH,
   TRANSACTION_SEARCH_MAX_LENGTH,
   TRANSACTION_TYPES,
 } from '@repo/shared';
@@ -47,6 +48,25 @@ export const createTransactionSchema = z.object({
 });
 
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+
+// Ausente, nula, vazia ou só com espaços: sem nota
+const note = z
+  .string(TRANSACTION_MESSAGES.noteTooLong)
+  .trim()
+  .max(TRANSACTION_NOTE_MAX_LENGTH, TRANSACTION_MESSAGES.noteTooLong)
+  .nullish()
+  .transform((value) => value || null);
+
+// O formulário manda tudo: as regras se cruzam (categoria do tipo, sinal pelo tipo)
+export const updateTransactionSchema = createTransactionSchema.extend({ note });
+
+export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+
+export const transactionParamsSchema = z.object({
+  id: z.uuid(TRANSACTION_MESSAGES.transactionNotFound),
+});
+
+export type TransactionParams = z.infer<typeof transactionParamsSchema>;
 
 const periodDate = z
   .string({ error: TRANSACTION_MESSAGES.periodInvalid })

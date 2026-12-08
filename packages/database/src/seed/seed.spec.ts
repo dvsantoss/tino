@@ -2,7 +2,13 @@ import { addMonths, fromDbDate, makeIsoDate } from '@repo/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestClient, uniqueEmail } from '../testing/test-client.js';
-import { FOOD_BY_MONTH, MONTHLY_EXPENSE, MONTHLY_INCOME, SEED_USER } from './fixtures.js';
+import {
+  FOOD_BY_MONTH,
+  LAST_SIX_MONTHS,
+  MONTHLY_EXPENSE,
+  MONTHLY_INCOME,
+  SEED_USER,
+} from './fixtures.js';
 import { seed } from './seed.js';
 
 const prisma = createTestClient();
@@ -215,6 +221,28 @@ describe('seed · histórico de 12 meses', () => {
     expect(food).toEqual(FOOD_BY_MONTH);
   });
 
+  it('tem as outras categorias dos 6 últimos meses iguais à tela de orçamentos', () => {
+    for (const [category, series] of Object.entries(LAST_SIX_MONTHS)) {
+      const totals = series.map(
+        (_, i) =>
+          -sum(expenses(rows.filter(inMonth(i - 5))).filter((r) => topCategory(r) === category)),
+      );
+      expect(totals, category).toEqual(series);
+    }
+  });
+
+  it('varia os lançamentos dos meses passados e usa subcategorias', () => {
+    const past = Array.from({ length: 11 }, (_, i) => expenses(rows.filter(inMonth(i - 11))));
+    const descriptions = new Set(past.flat().map((r) => r.description));
+
+    expect(past.every((month) => month.length >= 30)).toBe(true);
+    expect(descriptions.size).toBeGreaterThanOrEqual(35);
+    expect(
+      past.filter((month) => month.some((r) => r.category?.name === 'Shows e eventos')),
+    ).toHaveLength(4);
+    expect(past.flat().every((r) => r.amount < 0)).toBe(true);
+  });
+
   it('não tem saldo inicial negativo, e o cartão começa zerado', async () => {
     const accounts = await prisma.account.findMany({ where: { user: { email: SEED_USER.email } } });
     for (const a of accounts) {
@@ -259,5 +287,18 @@ describe('seed · rodar de novo', () => {
     expect(await prisma.user.count({ where: { email: SEED_USER.email } })).toBe(before.users);
     expect(await loadTransactions()).toHaveLength(before.tx);
     expect(await prisma.account.count({ where: { userId: otherUserId } })).toBe(1);
+  });
+});
+
+describe('seed · antes do fim do mês', () => {
+  it('não cria lançamento depois de hoje e mantém o cartão começando zerado', async () => {
+    await seed(prisma, { today: new Date('2026-11-10T12:00:00.000Z') });
+    const cut = await loadTransactions();
+    const accounts = await prisma.account.findMany({ where: { user: { email: SEED_USER.email } } });
+
+    expect(cut.length).toBeLessThan(rows.length);
+    expect(cut.every((r) => fromDbDate(r.date) <= '2026-11-10')).toBe(true);
+    expect(cut.some((r) => fromDbDate(r.date) === '2026-11-10')).toBe(true);
+    expect(accounts.find((a) => a.type === 'CREDIT_CARD')?.initialBalance).toBe(0);
   });
 });

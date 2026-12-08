@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
@@ -9,6 +9,12 @@ import { FiltersDialog } from '@/domains/transactions/components/FiltersDialog';
 import type { FilterSection } from '@/domains/transactions/components/filters/sections';
 import { NewTransactionButton } from '@/domains/transactions/components/NewTransactionButton';
 import { StatementToolbar } from '@/domains/transactions/components/StatementToolbar';
+import {
+  TransactionDetail,
+  type TransactionDetailHandle,
+} from '@/domains/transactions/components/TransactionDetail';
+import { TransactionDetailDialog } from '@/domains/transactions/components/TransactionDetailDialog';
+import { TransactionDetailPanel } from '@/domains/transactions/components/TransactionDetailPanel';
 import { TransactionList } from '@/domains/transactions/components/TransactionList';
 import { TransactionsEmptyState } from '@/domains/transactions/components/TransactionsEmptyState';
 import { TransactionsSummary } from '@/domains/transactions/components/TransactionsSummary';
@@ -31,7 +37,10 @@ const DESKTOP_QUERY = '(min-width: 768px)';
 
 export function TransactionsScreen() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
-  const { filters, currentMonth, apply, clear, setSearch } = useStatementFilters();
+  const { filters, currentMonth, apply, clear, setSearch, detailId, openDetail, closeDetail } =
+    useStatementFilters();
+  const detailRef = useRef<TransactionDetailHandle>(null);
+  const detailTitleId = useId();
   const [openSection, setOpenSection] = useState<FilterSection | null>(null);
   // Opções do modal e nomes dos chips; o extrato não espera por elas
   const accounts = useAccounts();
@@ -45,78 +54,136 @@ export function TransactionsScreen() {
   // Resultado anterior na tela enquanto o novo filtro carrega
   const isRefreshing = list.isPlaceholderData || summary.isPlaceholderData;
 
+  // Com alteração pendente no detalhe aberto, ele pergunta antes de sair
+  function leaveDetail(then: () => void) {
+    if (detailRef.current) detailRef.current.requestLeave(then);
+    else then();
+  }
+
+  function requestOpen(id: string) {
+    if (id !== detailId) leaveDetail(() => openDetail(id));
+  }
+
+  // No desktop o foco volta à linha que abriu; no celular, o <dialog> já devolve
+  function close() {
+    const id = detailId;
+    closeDetail();
+    if (isDesktop && id) {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>(`[data-transaction-id="${id}"]`)?.focus(),
+      );
+    }
+  }
+
+  const detail = detailId && (
+    <TransactionDetail
+      ref={detailRef}
+      id={detailId}
+      accounts={accounts.data}
+      categories={categories.data}
+      isDesktop={isDesktop}
+      titleId={detailTitleId}
+      onClose={close}
+      onDeleted={close}
+      onNotFound={closeDetail}
+    />
+  );
+
   return (
-    <>
-      <Topbar
-        title="Transações"
-        actions={
-          <>
-            <FiltersButton onClick={() => setOpenSection('period')} />
-            <NewTransactionButton />
-          </>
-        }
-      />
-
-      <StatementToolbar
-        filters={filters}
-        currentMonth={currentMonth}
-        accounts={accounts.data ?? []}
-        categories={categories.data ?? []}
-        isDesktop={isDesktop}
-        onOpen={setOpenSection}
-        onApply={apply}
-        onClear={clear}
-        onSearch={setSearch}
-      />
-
-      {isPending && (
-        <p role="status" className="type-body px-5 pt-7.5 text-muted md:px-8">
-          Carregando transações…
-        </p>
-      )}
-
-      {isError && (
-        <div role="alert" className="flex flex-col items-start gap-3 px-5 pt-7.5 md:px-8">
-          <p className="type-body">Não foi possível carregar as transações.</p>
-          <Button
-            onClick={() => {
-              void list.refetch();
-              void summary.refetch();
-            }}
-          >
-            Tentar de novo
-          </Button>
-        </div>
-      )}
-
-      {!isPending && !isError && list.data && summary.data && (
-        <StatementContent
-          filters={filters}
-          isRefreshing={isRefreshing}
-          onClearFilters={clear}
-          isDesktop={isDesktop}
-          summary={summary.data}
-          items={list.data.pages.flatMap((page) => page.items)}
-          hasNextPage={list.hasNextPage}
-          isFetchingNextPage={list.isFetchingNextPage}
-          isFetchNextPageError={list.isFetchNextPageError}
-          onLoadMore={() => void list.fetchNextPage()}
+    <div className="md:flex">
+      <div className="min-w-0 flex-1">
+        <Topbar
+          title="Transações"
+          actions={
+            <>
+              <FiltersButton onClick={() => setOpenSection('period')} />
+              <NewTransactionButton />
+            </>
+          }
         />
+
+        <StatementToolbar
+          filters={filters}
+          currentMonth={currentMonth}
+          accounts={accounts.data ?? []}
+          categories={categories.data ?? []}
+          isDesktop={isDesktop}
+          onOpen={setOpenSection}
+          onApply={apply}
+          onClear={clear}
+          onSearch={setSearch}
+        />
+
+        {isPending && (
+          <p role="status" className="type-body px-5 pt-7.5 text-muted md:px-8">
+            Carregando transações…
+          </p>
+        )}
+
+        {isError && (
+          <div role="alert" className="flex flex-col items-start gap-3 px-5 pt-7.5 md:px-8">
+            <p className="type-body">Não foi possível carregar as transações.</p>
+            <Button
+              onClick={() => {
+                void list.refetch();
+                void summary.refetch();
+              }}
+            >
+              Tentar de novo
+            </Button>
+          </div>
+        )}
+
+        {!isPending && !isError && list.data && summary.data && (
+          <StatementContent
+            filters={filters}
+            isRefreshing={isRefreshing}
+            onClearFilters={clear}
+            isDesktop={isDesktop}
+            summary={summary.data}
+            items={list.data.pages.flatMap((page) => page.items)}
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            isFetchNextPageError={list.isFetchNextPageError}
+            onLoadMore={() => void list.fetchNextPage()}
+            openId={detailId}
+            onOpen={requestOpen}
+          />
+        )}
+
+        <FiltersDialog
+          section={openSection}
+          filters={filters}
+          currentMonth={currentMonth}
+          accounts={accounts.data ?? []}
+          categories={categories.data ?? []}
+          onApply={(next) => {
+            apply(next);
+            setOpenSection(null);
+          }}
+          onClose={() => setOpenSection(null)}
+        />
+      </div>
+
+      {isDesktop && detailId && (
+        <TransactionDetailPanel transactionId={detailId} onRequestClose={() => leaveDetail(close)}>
+          {detail}
+        </TransactionDetailPanel>
       )}
 
-      <FiltersDialog
-        section={openSection}
-        filters={filters}
-        currentMonth={currentMonth}
-        accounts={accounts.data ?? []}
-        categories={categories.data ?? []}
-        onApply={(next) => {
-          apply(next);
-          setOpenSection(null);
-        }}
-        onClose={() => setOpenSection(null)}
-      />
-    </>
+      {!isDesktop && (
+        <TransactionDetailDialog
+          open={detailId !== null}
+          titleId={detailTitleId}
+          onRequestClose={() => leaveDetail(close)}
+          onClosed={() => {
+            if (detailId) closeDetail();
+          }}
+        >
+          {detail}
+        </TransactionDetailDialog>
+      )}
+    </div>
   );
 }
 
@@ -131,6 +198,8 @@ type StatementContentProps = {
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
   onLoadMore: () => void;
+  openId: string | null;
+  onOpen: (id: string) => void;
 };
 
 function StatementContent({
@@ -144,6 +213,8 @@ function StatementContent({
   isFetchingNextPage,
   isFetchNextPageError,
   onLoadMore,
+  openId,
+  onOpen,
 }: StatementContentProps) {
   if (items.length === 0) {
     // Só o mês inteiro sem outros filtros é "o mês vazio"; o resto é "nada encontrado"
@@ -161,7 +232,11 @@ function StatementContent({
   return (
     <div aria-busy={isRefreshing || undefined}>
       <TransactionsSummary summary={summary} isDesktop={isDesktop} />
-      {isDesktop ? <TransactionTable days={days} /> : <TransactionList days={days} />}
+      {isDesktop ? (
+        <TransactionTable days={days} openId={openId} onOpen={onOpen} />
+      ) : (
+        <TransactionList days={days} openId={openId} onOpen={onOpen} />
+      )}
 
       {hasNextPage && (
         <div className="flex flex-wrap items-center gap-3 px-5 py-5 md:px-8">

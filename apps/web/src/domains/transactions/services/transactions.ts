@@ -32,6 +32,48 @@ export async function createTransaction(payload: CreateTransactionPayload): Prom
   return data;
 }
 
+// Os 6 meses da categoria principal, do mais antigo ao mês da transação
+export type CategoryHistory = {
+  name: string;
+  color: string;
+  // month é o dia 1; total em centavos sem sinal
+  months: { month: IsoDate; total: number }[];
+};
+
+// Só receita e despesa; a transferência não abre o detalhe
+export type TransactionDetail = {
+  id: string;
+  type: EntryType;
+  // Centavos com sinal: despesa < 0, receita > 0
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  account: { id: string; name: string; archived: boolean };
+  category: { id: string; label: string; color: string };
+  categoryHistory: CategoryHistory;
+};
+
+// O formulário inteiro, com o valor positivo: a API aplica o sinal pelo tipo
+export type UpdateTransactionPayload = CreateTransactionPayload & { note: string | null };
+
+export async function getTransaction(id: string): Promise<TransactionDetail> {
+  const { data } = await api.get<TransactionDetail>(`/transactions/${id}`);
+  return data;
+}
+
+export async function updateTransaction(
+  id: string,
+  payload: UpdateTransactionPayload,
+): Promise<TransactionDetail> {
+  const { data } = await api.put<TransactionDetail>(`/transactions/${id}`, payload);
+  return data;
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await api.delete(`/transactions/${id}`);
+}
+
 type AccountRef = { id: string; name: string };
 
 // Uma linha do extrato; a transferência vem numa linha só, com as duas contas

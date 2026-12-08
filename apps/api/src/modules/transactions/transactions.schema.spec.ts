@@ -7,6 +7,8 @@ import {
   listTransactionsSchema,
   periodSchema,
   statementFiltersSchema,
+  transactionParamsSchema,
+  updateTransactionSchema,
 } from '@modules/transactions/transactions.schema.js';
 import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
 
@@ -218,5 +220,51 @@ describe('statementFiltersSchema', () => {
       offset: 50,
       types: ['INCOME'],
     });
+  });
+});
+
+describe('updateTransactionSchema', () => {
+  it('aceita os campos da criação com a nota sem espaços nas pontas', () => {
+    expect(updateTransactionSchema.parse({ ...VALID, note: '  Com a galera  ' })).toEqual({
+      ...VALID,
+      note: 'Com a galera',
+    });
+  });
+
+  it('trata nota ausente, nula, vazia ou só com espaços como sem nota', () => {
+    expect(updateTransactionSchema.parse(VALID).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: null }).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: '' }).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: '   ' }).note).toBeNull();
+  });
+
+  it('recusa nota com mais de 500 caracteres ou que não é texto', () => {
+    expect(updateTransactionSchema.parse({ ...VALID, note: 'a'.repeat(500) }).note).toHaveLength(
+      500,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, note: 'a'.repeat(501) })).toBe(
+      TRANSACTION_MESSAGES.noteTooLong,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, note: 12 })).toBe(
+      TRANSACTION_MESSAGES.noteTooLong,
+    );
+  });
+
+  it('valida os outros campos como a criação', () => {
+    expect(errorOf(updateTransactionSchema, { ...VALID, amount: 0 })).toBe(
+      TRANSACTION_MESSAGES.amountRequired,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, type: 'TRANSFER' })).toBe(
+      TRANSACTION_MESSAGES.typeRequired,
+    );
+  });
+});
+
+describe('transactionParamsSchema', () => {
+  it('aceita uuid e recusa id malformado como não encontrado', () => {
+    expect(transactionParamsSchema.parse({ id: ACCOUNT_ID })).toEqual({ id: ACCOUNT_ID });
+    expect(errorOf(transactionParamsSchema, { id: 'abc' })).toBe(
+      TRANSACTION_MESSAGES.transactionNotFound,
+    );
   });
 });

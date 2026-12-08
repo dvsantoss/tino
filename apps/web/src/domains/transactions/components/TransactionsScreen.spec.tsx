@@ -3,9 +3,11 @@ import { CATEGORY_COLORS } from '@repo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SEARCH_DELAY_MS } from '@/domains/transactions/components/SearchField';
+import { DETAIL_MESSAGES } from '@/domains/transactions/components/TransactionDetail';
 import { TransactionsScreen } from '@/domains/transactions/components/TransactionsScreen';
 import { TRANSACTIONS_QUERY_KEY } from '@/domains/transactions/hooks/useCreateTransaction';
 import type {
@@ -18,12 +20,15 @@ import {
   NewTransactionProvider,
   useNewTransaction,
 } from '@/shared/components/layout/NewTransactionContext';
-import { account, category } from '@/shared/testing/fixtures';
+import { account, category, transactionDetail } from '@/shared/testing/fixtures';
 
 const service = vi.hoisted(() => ({
   listTransactions: vi.fn(),
   getTransactionsSummary: vi.fn(),
   createTransaction: vi.fn(),
+  getTransaction: vi.fn(),
+  updateTransaction: vi.fn(),
+  deleteTransaction: vi.fn(),
 }));
 const media = vi.hoisted(() => ({ isDesktop: true }));
 const navigation = vi.hoisted(() => ({
@@ -440,6 +445,155 @@ describe('TransactionsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Filtros' }));
       expect(screen.getByRole('heading', { name: 'Filtros' })).toBeTruthy();
       expect(screen.getByLabelText('De (R$)')).toBeTruthy();
+    });
+  });
+
+  describe('detalhe da transação', () => {
+    const DETAIL_ID = '0192f2c0-0000-7000-8000-0000000000aa';
+    const DETAIL = transactionDetail({
+      id: DETAIL_ID,
+      description: 'Ingresso festival',
+      account: { id: CHECKING_ID, name: 'Nubank', archived: false },
+      category: { id: 'food', label: 'Alimentação', color: CATEGORY_COLORS.food },
+    });
+
+    function rowButton(name: string) {
+      return screen.getByRole('button', { name });
+    }
+
+    it('clicar numa despesa ou receita abre o detalhe pela URL', async () => {
+      const { user } = renderScreen();
+      await screen.findByText('Supermercado');
+
+      await user.click(rowButton('Ingresso festival'));
+
+      expect(navigation.push).toHaveBeenLastCalledWith('/transacoes?transacao=festival', {
+        scroll: false,
+      });
+    });
+
+    it('a transferência não abre o detalhe', async () => {
+      renderScreen();
+      await screen.findByText('Supermercado');
+
+      expect(screen.queryByRole('button', { name: 'Para reserva de emergência' })).toBeNull();
+    });
+
+    it('com a transação na URL, abre o painel ao lado e destaca a linha', async () => {
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      service.listTransactions.mockResolvedValue(page([item({ id: DETAIL_ID }), MARKET]));
+      renderScreen();
+
+      const panel = await screen.findByRole('complementary', { name: 'Detalhes da transação' });
+      expect(await within(panel).findByDisplayValue('Ingresso festival')).toBeTruthy();
+      expect(service.getTransaction).toHaveBeenCalledWith(DETAIL_ID);
+      expect(rowButton(DETAIL_ID).closest('tr')?.getAttribute('aria-current')).toBe('true');
+      expect(rowButton('Supermercado').closest('tr')?.getAttribute('aria-current')).toBeNull();
+    });
+
+    it('trocar um filtro mantém o detalhe aberto', async () => {
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      const { user } = renderScreen();
+      await screen.findByDisplayValue('Ingresso festival');
+
+      await user.click(screen.getByRole('button', { name: '+ Tipo' }));
+      await user.click(screen.getByLabelText('Receita', { selector: 'input[type="checkbox"]' }));
+      await user.click(screen.getAllByRole('button', { name: 'Aplicar' }).at(-1)!);
+
+      expect(navigation.push).toHaveBeenLastCalledWith(
+        `/transacoes?tipo=receita&transacao=${DETAIL_ID}`,
+        { scroll: false },
+      );
+    });
+
+    it('"×" e Esc fecham sem empilhar no histórico', async () => {
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      const { user } = renderScreen();
+      await screen.findByDisplayValue('Ingresso festival');
+
+      await user.click(screen.getByRole('button', { name: 'Fechar detalhes' }));
+      expect(navigation.replace).toHaveBeenLastCalledWith('/transacoes', { scroll: false });
+
+      navigation.replace.mockClear();
+      await user.keyboard('{Escape}');
+      expect(navigation.replace).toHaveBeenLastCalledWith('/transacoes', { scroll: false });
+    });
+
+    it('com alteração pendente, abrir outra linha pergunta antes de descartar', async () => {
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      const { user } = renderScreen();
+      await screen.findByDisplayValue('Ingresso festival');
+
+      await user.type(screen.getByLabelText('Nota'), 'Anotando');
+      await user.click(rowButton('Supermercado'));
+
+      expect(screen.getByText(DETAIL_MESSAGES.confirmDiscard)).toBeTruthy();
+      expect(navigation.replace).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Descartar' }));
+      expect(navigation.replace).toHaveBeenLastCalledWith('/transacoes?transacao=market', {
+        scroll: false,
+      });
+    });
+
+    it('transação inexistente ou de outro usuário (404) tira o parâmetro sem erro', async () => {
+      navigation.params = new URLSearchParams(`busca=mercado&transacao=${DETAIL_ID}`);
+      service.getTransaction.mockRejectedValue(
+        new AxiosError('404', '404', undefined, undefined, {
+          status: 404,
+          data: { message: 'Transação não encontrada.' },
+        } as AxiosResponse),
+      );
+      renderScreen();
+
+      await waitFor(() =>
+        expect(navigation.replace).toHaveBeenLastCalledWith('/transacoes?busca=mercado', {
+          scroll: false,
+        }),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('id malformado na URL é ignorado', async () => {
+      navigation.params = new URLSearchParams('transacao=abc');
+      renderScreen();
+      await screen.findByText('Supermercado');
+
+      expect(screen.queryByRole('complementary')).toBeNull();
+      expect(service.getTransaction).not.toHaveBeenCalled();
+    });
+
+    it('excluir fecha o detalhe', async () => {
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      service.deleteTransaction.mockResolvedValue(undefined);
+      const { user } = renderScreen();
+      await screen.findByDisplayValue('Ingresso festival');
+
+      await user.click(screen.getByRole('button', { name: 'Excluir' }));
+      const confirmation = screen.getByRole('group', { name: DETAIL_MESSAGES.confirmDelete });
+      await user.click(within(confirmation).getByRole('button', { name: 'Excluir' }));
+
+      await waitFor(() =>
+        expect(navigation.replace).toHaveBeenLastCalledWith('/transacoes', { scroll: false }),
+      );
+      expect(service.deleteTransaction).toHaveBeenCalledWith(DETAIL_ID);
+    });
+
+    it('no celular, a linha é um botão e o detalhe abre em tela cheia', async () => {
+      media.isDesktop = false;
+      navigation.params = new URLSearchParams(`transacao=${DETAIL_ID}`);
+      service.getTransaction.mockResolvedValue(DETAIL);
+      renderScreen();
+
+      expect(await screen.findByRole('heading', { name: 'Transação' })).toBeTruthy();
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      expect(screen.queryByRole('complementary')).toBeNull();
+      expect(await screen.findByRole('button', { name: /Supermercado/ })).toBeTruthy();
     });
   });
 });
