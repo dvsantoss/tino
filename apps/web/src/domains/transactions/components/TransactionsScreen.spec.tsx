@@ -157,34 +157,28 @@ describe('TransactionsScreen', () => {
     expect(service.getTransactionsSummary).toHaveBeenCalledWith(NOVEMBER_FILTERS);
     expect(screen.getByText('Novembro 2026')).toBeTruthy();
     expect(summary.textContent).toContain(`+R$${NBSP}6.850,00`);
-    expect(within(summary).getByText('−R$ 4.312,40').className).toContain('text-alert');
+    expect(within(summary).getByText('−R$ 4.312,40').className).not.toContain('text-alert');
     expect(summary.textContent).toContain(`R$${NBSP}2.537,60`);
     expect(summary.textContent).toContain('2 lançamentos');
     expect(summary.textContent).toContain('44 lançamentos');
     expect(summary.textContent).toContain('47 transações · 1 transferência');
   });
 
-  it('pinta o Resultado de azul quando sobra, de vermelho quando falta e deixa neutro no zero', async () => {
+  it('deixa o Resultado em tinta, positivo ou negativo, como no artboard', async () => {
     const resultFigure = async () =>
       within(await screen.findByRole('region', { name: 'Resumo' })).getByText(/^−?R\$/, {
         selector: 'div:last-child > span:nth-child(2)',
       });
 
     const positive = renderScreen();
-    expect((await resultFigure()).className).toContain('text-surplus');
+    expect((await resultFigure()).className).not.toMatch(/text-(positive|alert)/);
     positive.unmount();
 
     service.getTransactionsSummary.mockResolvedValue({ ...SUMMARY, income: 100000 });
-    const negative = renderScreen();
+    renderScreen();
     const negativeFigure = await resultFigure();
     expect(negativeFigure.textContent).toBe(`−R$${NBSP}3.312,40`);
-    expect(negativeFigure.className).toContain('text-alert');
-    negative.unmount();
-
-    service.getTransactionsSummary.mockResolvedValue({ ...SUMMARY, income: 431240 });
-    renderScreen();
-    const zeroFigure = await resultFigure();
-    expect(zeroFigure.className).not.toMatch(/text-(surplus|alert)/);
+    expect(negativeFigure.className).not.toMatch(/text-(positive|alert)/);
   });
 
   it('agrupa por dia, do mais recente ao mais antigo, com o total do dia', async () => {
@@ -229,7 +223,7 @@ describe('TransactionsScreen', () => {
     const summary = await screen.findByRole('region', { name: 'Resumo' });
     expect(screen.getByText('Nov 2026')).toBeTruthy();
     expect(summary.textContent).toContain('+6.850');
-    expect(within(summary).getByText('−4.312').className).toContain('text-alert');
+    expect(within(summary).getByText('−4.312').className).not.toContain('text-alert');
     expect(summary.textContent).toContain('2.538');
     expect(summary.textContent).not.toContain('R$');
     expect(screen.queryByRole('table')).toBeNull();
