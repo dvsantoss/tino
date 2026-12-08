@@ -19,7 +19,6 @@ const SPEC_COLORS = {
   line: '#D6D2C8',
   positive: '#17794A',
   alert: '#B4411A',
-  surplus: '#2E62B0',
   surface: '#E8E6E0',
   'surface-active': '#E2DFD7',
   caution: '#9A5B0B',
@@ -41,7 +40,6 @@ const TEXT_PAIRS: [ColorToken, ColorToken][] = [
   ['prose', 'surface'],
   ['positive', 'paper'],
   ['alert', 'paper'],
-  ['surplus', 'paper'],
   ['caution', 'paper'],
   ['alert', 'surface'],
 ];

@@ -18,13 +18,6 @@ type Column = {
   count: string;
 };
 
-// Fechar o mês "no azul" ou "no vermelho"; zerado fica neutro
-function resultToneClass(cents: number): string | undefined {
-  if (cents > 0) return 'text-surplus';
-  if (cents < 0) return 'text-alert';
-  return undefined;
-}
-
 // O resumo é do período inteiro; transferência fica fora de Entradas e Saídas
 export function TransactionsSummary({ summary, isDesktop }: TransactionsSummaryProps) {
   const { income, expense, incomeCount, expenseCount, transferCount } = summary;
@@ -42,13 +35,11 @@ export function TransactionsSummary({ summary, isDesktop }: TransactionsSummaryP
     {
       label: 'Saídas',
       cents: -expense,
-      toneClass: 'text-alert',
       count: countLabel(expenseCount, 'lançamento', 'lançamentos'),
     },
     {
       label: 'Resultado',
       cents: result,
-      toneClass: resultToneClass(result),
       count: `${countLabel(transactionCount, 'transação', 'transações')} · ${countLabel(transferCount, 'transferência', 'transferências')}`,
     },
   ];

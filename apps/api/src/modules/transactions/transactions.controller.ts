@@ -4,11 +4,16 @@ import type {
   CreateTransactionInput,
   ListTransactionsInput,
   StatementFiltersInput,
+  TransactionParams,
+  UpdateTransactionInput,
 } from '@modules/transactions/transactions.schema.js';
 import {
   createTransaction,
+  deleteTransaction,
+  getTransaction,
   listTransactions,
   summarizeTransactions,
+  updateTransaction,
 } from '@modules/transactions/transactions.service.js';
 
 // O corpo chega validado pelo validate da rota
@@ -26,4 +31,20 @@ export async function getTransactions(req: Request, res: Response) {
 
 export async function getTransactionsSummary(req: Request, res: Response) {
   res.json(await summarizeTransactions(req.userId, req.query as unknown as StatementFiltersInput));
+}
+
+export async function getTransactionById(req: Request<TransactionParams>, res: Response) {
+  res.json(await getTransaction(req.userId, req.params.id));
+}
+
+export async function putTransaction(
+  req: Request<TransactionParams, unknown, UpdateTransactionInput>,
+  res: Response,
+) {
+  res.json(await updateTransaction(req.userId, req.params.id, req.body));
+}
+
+export async function removeTransaction(req: Request<TransactionParams>, res: Response) {
+  await deleteTransaction(req.userId, req.params.id);
+  res.status(204).end();
 }

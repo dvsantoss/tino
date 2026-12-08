@@ -27,6 +27,7 @@ describe('transactions', () => {
   it('monta as mensagens com os limites', () => {
     expect(TRANSACTION_MESSAGES.amountTooLarge).toBe(`O valor máximo é R$${NBSP}10.000.000,00.`);
     expect(TRANSACTION_MESSAGES.descriptionTooLong).toBe('Use até 80 caracteres.');
+    expect(TRANSACTION_MESSAGES.noteTooLong).toBe('Use até 500 caracteres.');
   });
 
   it('pagina o extrato de 50 em 50', () => {

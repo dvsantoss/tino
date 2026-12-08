@@ -7,6 +7,7 @@ import {
   hasNarrowingFilters,
   isFullMonth,
   normalizeTypes,
+  parseDetailId,
   parseStatementFilters,
   serializeStatementFilters,
   toStatementQuery,
@@ -96,6 +97,32 @@ describe('serializeStatementFilters', () => {
       DECEMBER,
     );
     expect(parse(query).search).toBe('R$ 66,60 & cia');
+  });
+});
+
+describe('transação aberta no detalhe', () => {
+  it('vai para o fim da URL, ao lado dos filtros, e volta', () => {
+    const query = serializeStatementFilters(
+      { ...defaultFilters(DECEMBER), search: 'café' },
+      DECEMBER,
+      ACCOUNT_A,
+    );
+
+    expect(query).toBe(`busca=caf%C3%A9&transacao=${ACCOUNT_A}`);
+    expect(parseDetailId(new URLSearchParams(query))).toBe(ACCOUNT_A);
+    expect(parse(query).search).toBe('café');
+  });
+
+  it('fica sozinho na URL quando os filtros são o padrão', () => {
+    expect(serializeStatementFilters(defaultFilters(DECEMBER), DECEMBER, ACCOUNT_A)).toBe(
+      `transacao=${ACCOUNT_A}`,
+    );
+  });
+
+  it('ignora id ausente ou malformado', () => {
+    expect(parseDetailId(new URLSearchParams(''))).toBeNull();
+    expect(parseDetailId(new URLSearchParams('transacao=abc'))).toBeNull();
+    expect(parseDetailId(new URLSearchParams('transacao=1%27%20or%201'))).toBeNull();
   });
 });
 

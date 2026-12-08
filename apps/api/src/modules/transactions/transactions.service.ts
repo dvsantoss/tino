@@ -1,5 +1,6 @@
 import type { Transaction as TransactionRecord } from '@repo/database';
 import {
+  ENTRY_TYPES,
   fromDbDate,
   toDbDate,
   TRANSACTION_MESSAGES,
@@ -10,10 +11,15 @@ import {
 } from '@repo/shared';
 
 import { buildStatementWhere } from '@modules/transactions/transactions.filters.js';
+import {
+  getCategoryHistory,
+  type CategoryHistory,
+} from '@modules/transactions/transactions.history.js';
 import type {
   CreateTransactionInput,
   ListTransactionsInput,
   StatementFiltersInput,
+  UpdateTransactionInput,
 } from '@modules/transactions/transactions.schema.js';
 import { prisma } from '@shared/database/prisma.js';
 import { NotFoundError, ValidationError } from '@shared/errors/http-error.js';
@@ -50,6 +56,94 @@ export async function createTransaction(
   });
 
   return toTransactionResponse(transaction, type, categoryId);
+}
+
+export type TransactionDetail = {
+  id: string;
+  type: EntryType;
+  // Com sinal, como no banco: despesa < 0, receita > 0
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  account: { id: string; name: string; archived: boolean };
+  category: { id: string; label: string; color: string };
+  categoryHistory: CategoryHistory;
+};
+
+// Só receita e despesa: a transferência (duas pontas) ganha o detalhe na T18
+async function findEntry(userId: string, id: string) {
+  const transaction = await prisma.transaction.findFirst({
+    where: { id, userId, type: { in: [...ENTRY_TYPES] } },
+    include: {
+      account: { select: { id: true, name: true, archivedAt: true } },
+      category: {
+        select: { id: true, name: true, color: true, parent: { select: { name: true } } },
+      },
+    },
+  });
+  if (!transaction?.category) throw new NotFoundError(TRANSACTION_MESSAGES.transactionNotFound);
+  return { ...transaction, type: transaction.type as EntryType, category: transaction.category };
+}
+
+export async function getTransaction(userId: string, id: string): Promise<TransactionDetail> {
+  const transaction = await findEntry(userId, id);
+  const date = fromDbDate(transaction.date);
+
+  return {
+    id: transaction.id,
+    type: transaction.type,
+    amount: transaction.amount,
+    date,
+    description: transaction.description,
+    note: transaction.note,
+    account: {
+      id: transaction.account.id,
+      name: transaction.account.name,
+      archived: transaction.account.archivedAt !== null,
+    },
+    category: {
+      id: transaction.category.id,
+      label: categoryLabel(transaction.category),
+      color: transaction.category.color,
+    },
+    categoryHistory: await getCategoryHistory(userId, {
+      categoryId: transaction.category.id,
+      type: transaction.type,
+      date,
+    }),
+  };
+}
+
+export async function updateTransaction(
+  userId: string,
+  id: string,
+  { type, amount, date, description, note, accountId, categoryId }: UpdateTransactionInput,
+): Promise<TransactionDetail> {
+  const current = await findEntry(userId, id);
+  // A conta arquivada que já era a dela continua; mover só para conta ativa
+  if (accountId !== current.accountId) await findActiveAccount(userId, accountId);
+  const category = await findCategoryOfType(userId, categoryId, type);
+
+  await prisma.transaction.update({
+    where: { id },
+    data: {
+      accountId,
+      categoryId,
+      type,
+      amount: type === 'EXPENSE' ? -amount : amount,
+      date: toDbDate(date),
+      description: description ?? category.label,
+      note,
+    },
+  });
+
+  return getTransaction(userId, id);
+}
+
+export async function deleteTransaction(userId: string, id: string): Promise<void> {
+  await findEntry(userId, id);
+  await prisma.transaction.delete({ where: { id } });
 }
 
 async function findActiveAccount(userId: string, id: string): Promise<void> {

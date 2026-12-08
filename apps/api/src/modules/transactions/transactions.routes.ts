@@ -1,14 +1,19 @@
 import { Router } from 'express';
 
 import {
+  getTransactionById,
   getTransactions,
   getTransactionsSummary,
   postTransaction,
+  putTransaction,
+  removeTransaction,
 } from '@modules/transactions/transactions.controller.js';
 import {
   createTransactionSchema,
   listTransactionsSchema,
   statementFiltersSchema,
+  transactionParamsSchema,
+  updateTransactionSchema,
 } from '@modules/transactions/transactions.schema.js';
 import { validate } from '@shared/middlewares/validate.js';
 
@@ -31,4 +36,22 @@ transactionsRouter.post(
   '/transactions',
   validate({ body: createTransactionSchema }),
   postTransaction,
+);
+
+transactionsRouter.get(
+  '/transactions/:id',
+  validate({ params: transactionParamsSchema }),
+  getTransactionById,
+);
+
+transactionsRouter.put(
+  '/transactions/:id',
+  validate({ params: transactionParamsSchema, body: updateTransactionSchema }),
+  putTransaction,
+);
+
+transactionsRouter.delete(
+  '/transactions/:id',
+  validate({ params: transactionParamsSchema }),
+  removeTransaction,
 );

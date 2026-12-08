@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 
 import {
   defaultFilters,
+  parseDetailId,
   parseStatementFilters,
   serializeStatementFilters,
   type StatementFilters,
@@ -17,6 +18,10 @@ export type StatementFiltersState = {
   apply: (next: StatementFilters) => void;
   clear: () => void;
   setSearch: (search: string) => void;
+  // Transação aberta no detalhe (?transacao=), só um uuid
+  detailId: string | null;
+  openDetail: (id: string) => void;
+  closeDetail: () => void;
 };
 
 // A URL é a fonte da verdade: ler é parsear, mudar é navegar
@@ -31,9 +36,16 @@ export function useStatementFilters(): StatementFiltersState {
     [params, currentMonth],
   );
 
-  // push cria um passo no histórico (voltar desfaz o filtro); replace não
-  function navigate(next: StatementFilters, mode: 'push' | 'replace') {
-    const query = serializeStatementFilters(next, currentMonth);
+  const detailId = parseDetailId(params);
+
+  // push cria um passo no histórico (voltar desfaz o filtro); replace não.
+  // Trocar um filtro mantém o detalhe aberto
+  function navigate(
+    next: StatementFilters,
+    mode: 'push' | 'replace',
+    nextDetailId: string | null = detailId,
+  ) {
+    const query = serializeStatementFilters(next, currentMonth, nextDetailId);
     router[mode](query ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
@@ -44,5 +56,9 @@ export function useStatementFilters(): StatementFiltersState {
     clear: () => navigate(defaultFilters(currentMonth), 'push'),
     // Cada pausa na digitação não vira um passo do voltar
     setSearch: (search) => navigate({ ...filters, search }, 'replace'),
+    detailId,
+    // Abrir é um passo do voltar; trocar de transação e fechar não empilham
+    openDetail: (id) => navigate(filters, detailId ? 'replace' : 'push', id),
+    closeDetail: () => navigate(filters, 'replace', null),
   };
 }

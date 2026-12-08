@@ -1,6 +1,7 @@
 import { addMonths, makeIsoDate, parseIsoDate } from '@repo/shared';
 
 import {
+  type AccountKey,
   FOOD_BY_MONTH,
   LAST_SIX_MONTHS,
   MONTHLY_EXPENSE,
@@ -32,6 +33,84 @@ function split(total: number, weights: number[]): number[] {
   return parts;
 }
 
+type Entry = {
+  description: string;
+  account: AccountKey;
+  day: number;
+  weight: number;
+  category?: string;
+};
+
+// Catálogos que se revezam mês a mês, para o histórico não repetir os mesmos lançamentos
+const LEISURE: Entry[] = [
+  { description: 'Cinema', account: 'card', day: 6, weight: 3 },
+  { description: 'Bar com amigos', account: 'card', day: 13, weight: 5 },
+  { description: 'Livro', account: 'card', day: 9, weight: 2 },
+  { description: 'Passeio no parque', account: 'wallet', day: 20, weight: 1 },
+  { description: 'App de jogo', account: 'card', day: 2, weight: 1 },
+  { description: 'Museu', account: 'wallet', day: 27, weight: 2 },
+];
+const SHOW: Entry = {
+  description: 'Ingresso de show',
+  account: 'card',
+  day: 18,
+  weight: 8,
+  category: 'Shows e eventos',
+};
+const TRANSPORT_EXTRA: Entry[] = [
+  { description: 'Pedágio', account: 'card', day: 25, weight: 1 },
+  { description: 'Lava-rápido', account: 'card', day: 26, weight: 2 },
+  {
+    description: 'Recarga do cartão de transporte',
+    account: 'digital',
+    day: 1,
+    weight: 3,
+  },
+];
+const MARKET_EXTRA: Entry[] = [
+  { description: 'Feira', account: 'wallet', day: 10, weight: 1 },
+  { description: 'Atacado', account: 'checking', day: 2, weight: 4 },
+  { description: 'Hortifruti', account: 'wallet', day: 23, weight: 1 },
+];
+const DELIVERY: Entry[] = [
+  { description: 'Pizza', account: 'card', day: 4, weight: 3 },
+  { description: 'Lanche', account: 'card', day: 11, weight: 2 },
+  { description: 'Delivery jantar', account: 'card', day: 18, weight: 3 },
+  { description: 'Açaí', account: 'card', day: 25, weight: 1 },
+  { description: 'Sushi', account: 'card', day: 15, weight: 4 },
+  { description: 'Hambúrguer', account: 'card', day: 28, weight: 2 },
+];
+const OTHERS: Entry[] = [
+  { description: 'Roupas', account: 'card', day: 11, weight: 5 },
+  { description: 'Presente', account: 'card', day: 14, weight: 3 },
+  { description: 'Eletrônicos', account: 'card', day: 19, weight: 8 },
+  { description: 'Corte de cabelo', account: 'wallet', day: 24, weight: 1 },
+  { description: 'Lavanderia', account: 'wallet', day: 16, weight: 1 },
+  { description: 'Papelaria', account: 'wallet', day: 8, weight: 1 },
+  { description: 'Manutenção da casa', account: 'checking', day: 22, weight: 6 },
+  { description: 'Pet shop', account: 'card', day: 27, weight: 2 },
+];
+
+// `count` itens do catálogo a partir de uma posição que anda a cada mês
+function rotate(entries: Entry[], index: number, count: number): Entry[] {
+  return Array.from({ length: count }, (_, i) => entries[(index * 2 + i) % entries.length]!);
+}
+
+// Reparte o total da categoria entre os lançamentos; o peso muda com o mês para os valores variarem
+function spread(category: string, total: number, entries: Entry[], index: number) {
+  const amounts = split(
+    total,
+    entries.map((e, i) => e.weight * (4 + ((index * 5 + i * 3) % 5))),
+  );
+  return entries.map((e, i): PlannedExpense => ({
+    day: e.day,
+    category: e.category ?? category,
+    description: e.description,
+    account: e.account,
+    amount: amounts[i] ?? 0,
+  }));
+}
+
 function historyExpenses(index: number): PlannedExpense[] {
   const food = FOOD_BY_MONTH[index] ?? 0;
   const [market = 0, restaurants = 0, delivery = 0] = split(food, [60, 23, 17]);
@@ -44,68 +123,80 @@ function historyExpenses(index: number): PlannedExpense[] {
     (MONTHLY_EXPENSE[index] ?? 0) - food - housing - subscriptions - leisure - transport - health;
   if (other <= 0) throw new Error(`"Outros" ficaria sem valor no mês ${index}`);
 
-  const many = (
-    category: string,
-    description: string,
-    account: PlannedExpense['account'],
-    total: number,
-    days: number[],
-  ) =>
-    split(
-      total,
-      days.map(() => 1),
-    ).map((amount, i) => ({
-      day: days[i] ?? 1,
-      category,
-      description,
-      account,
-      amount,
-    }));
+  const weekly = (description: string, account: AccountKey, days: number[], weight: number) =>
+    days.map((day): Entry => ({ description, account, day, weight }));
 
   return [
     { day: 5, category: 'Moradia', description: 'Aluguel', account: 'checking', amount: 140000 },
     { day: 5, category: 'Moradia', description: 'Condomínio', account: 'checking', amount: 18000 },
-    {
-      day: 5,
-      category: 'Moradia',
-      description: 'Conta de luz',
-      account: 'checking',
-      amount: housing - 158000,
-    },
-    ...many('Mercado', 'Supermercado', 'checking', market, [6, 13, 20, 27]),
-    ...many('Restaurantes', 'Restaurante', 'card', restaurants, [9, 16, 23]),
-    ...many('Delivery', 'Delivery', 'card', delivery, [4, 11, 18, 25]),
+    ...spread(
+      'Moradia',
+      housing - 158000,
+      [
+        { description: 'Conta de luz', account: 'checking', day: 5, weight: 3 },
+        { description: 'Conta de água', account: 'checking', day: 12, weight: 1 },
+      ],
+      index,
+    ),
     { day: 10, category: 'Assinaturas', description: 'Academia', account: 'card', amount: 8990 },
-    {
-      day: 10,
-      category: 'Assinaturas',
-      description: 'Streaming',
-      account: 'digital',
-      amount: subscriptions - 8990,
-    },
-    ...many('Lazer', 'Cinema e passeios', 'card', leisure, [12, 26]),
-    {
-      day: 14,
-      category: 'Transporte',
-      description: 'Combustível',
-      account: 'card',
-      amount: Math.round(transport * 0.6),
-    },
-    {
-      day: 21,
-      category: 'Transporte',
-      description: 'Corrida por app',
-      account: 'card',
-      amount: transport - Math.round(transport * 0.6),
-    },
-    { day: 19, category: 'Saúde', description: 'Farmácia', account: 'digital', amount: health },
-    {
-      day: 24,
-      category: 'Outros',
-      description: 'Compras diversas',
-      account: 'wallet',
-      amount: other,
-    },
+    ...spread(
+      'Assinaturas',
+      subscriptions - 8990,
+      [
+        { description: 'Streaming', account: 'digital', day: 10, weight: 3 },
+        { description: 'App de música', account: 'digital', day: 18, weight: 2 },
+      ],
+      index,
+    ),
+    ...spread(
+      'Lazer',
+      leisure,
+      [...rotate(LEISURE, index, 3), ...(index % 3 === 1 ? [SHOW] : [])],
+      index,
+    ),
+    ...spread(
+      'Transporte',
+      transport,
+      [
+        ...weekly('Combustível', 'card', [3, 17], 6),
+        ...weekly('Corrida por app', 'card', [8, 22], 2),
+        { description: 'Estacionamento', account: 'card', day: 12, weight: 1 },
+        ...rotate(TRANSPORT_EXTRA, index, 1),
+      ],
+      index,
+    ),
+    ...spread(
+      'Saúde',
+      health,
+      [
+        ...weekly('Farmácia', 'digital', [7, 21], 2),
+        health >= 20000
+          ? { description: 'Consulta', account: 'checking', day: 15, weight: 8 }
+          : { description: 'Vitaminas', account: 'digital', day: 26, weight: 1 },
+      ],
+      index,
+    ),
+    ...spread(
+      'Mercado',
+      market,
+      [
+        ...weekly('Supermercado', 'checking', [6, 13, 20, 27], 5),
+        ...rotate(MARKET_EXTRA, index, 1),
+      ],
+      index,
+    ),
+    ...spread(
+      'Restaurantes',
+      restaurants,
+      [
+        ...weekly('Restaurante', 'card', [9, 23], 4),
+        { description: 'Padaria', account: 'wallet', day: 4, weight: 1 },
+        { description: 'Café', account: 'wallet', day: 16, weight: 1 },
+      ],
+      index,
+    ),
+    ...spread('Delivery', delivery, rotate(DELIVERY, index, 4), index),
+    ...spread('Outros', other, rotate(OTHERS, index, 4), index),
   ];
 }
 

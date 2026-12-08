@@ -15,6 +15,8 @@ export const MAX_TRANSACTION_AMOUNT = 1_000_000_000;
 
 export const TRANSACTION_DESCRIPTION_MAX_LENGTH = 80;
 
+export const TRANSACTION_NOTE_MAX_LENGTH = 500;
+
 // Linhas por página do extrato
 export const TRANSACTIONS_PAGE_SIZE = 50;
 
@@ -28,6 +30,7 @@ export const TRANSACTION_MESSAGES = {
   amountInvalid: 'Informe um valor em reais, como 1.234,56.',
   amountTooLarge: `O valor máximo é ${formatBRL(MAX_TRANSACTION_AMOUNT)}.`,
   descriptionTooLong: `Use até ${TRANSACTION_DESCRIPTION_MAX_LENGTH} caracteres.`,
+  noteTooLong: `Use até ${TRANSACTION_NOTE_MAX_LENGTH} caracteres.`,
   dateInvalid: 'Informe uma data válida.',
   accountRequired: 'Escolha uma conta.',
   accountArchived: 'Essa conta está arquivada. Escolha uma conta ativa.',
@@ -42,4 +45,5 @@ export const TRANSACTION_MESSAGES = {
   periodOrderInvalid: 'A data inicial deve ser anterior à final.',
   amountRangeInvalid: 'O valor mínimo deve ser menor que o máximo.',
   filtersInvalid: 'Informe filtros válidos.',
+  transactionNotFound: 'Transação não encontrada.',
 } as const;

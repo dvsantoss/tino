@@ -10,8 +10,14 @@ import {
 } from '@/domains/transactions/utils/transaction-display';
 import { cn } from '@/shared/utils/cn';
 
-// Celular: seções por dia; a linha ainda não abre o detalhe
-export function TransactionList({ days }: { days: StatementDay[] }) {
+type TransactionListProps = {
+  days: StatementDay[];
+  openId: string | null;
+  onOpen: (id: string) => void;
+};
+
+// Celular: seções por dia; receita e despesa abrem o detalhe, a transferência ainda não (T18)
+export function TransactionList({ days, openId, onOpen }: TransactionListProps) {
   return (
     <div className="flex flex-col">
       {days.map((day) => (
@@ -24,11 +30,8 @@ export function TransactionList({ days }: { days: StatementDay[] }) {
             {day.items.map((item) => {
               const category = categoryDisplay(item);
               const amount = amountDisplay(item);
-              return (
-                <li
-                  key={item.id}
-                  className="flex items-center gap-3 border-b border-surface-active px-5 py-3"
-                >
+              const content = (
+                <>
                   <span
                     aria-hidden="true"
                     className="size-2 flex-none"
@@ -48,6 +51,26 @@ export function TransactionList({ days }: { days: StatementDay[] }) {
                   >
                     {amount.text}
                   </span>
+                </>
+              );
+              return (
+                <li
+                  key={item.id}
+                  aria-current={item.id === openId || undefined}
+                  className="border-b border-surface-active"
+                >
+                  {item.type === 'TRANSFER' ? (
+                    <div className={ROW_CLASSES}>{content}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-transaction-id={item.id}
+                      onClick={() => onOpen(item.id)}
+                      className={cn(ROW_CLASSES, 'focus-ring w-full text-left')}
+                    >
+                      {content}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -57,3 +80,5 @@ export function TransactionList({ days }: { days: StatementDay[] }) {
     </div>
   );
 }
+
+const ROW_CLASSES = 'flex items-center gap-3 px-5 py-3';
