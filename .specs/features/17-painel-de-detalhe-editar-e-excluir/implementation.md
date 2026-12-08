@@ -70,6 +70,7 @@ Nada. A coluna `note` já existia.
 - **`onNotFound` é guardado num ref:** a tela passa uma função nova a cada render, e o efeito do 404 só depende do 404.
 - **Linha clicável da tabela:** o `<button>` da descrição tem `after:absolute after:inset-0` e o `<tr>`, `relative`. Assim o clique em qualquer coluna abre a linha sem `onClick` no `<tr>` (que o Tab pularia).
 - **O `cn` não resolve conflito de classes do Tailwind:** com `bg-paper` na base e `bg-ink` por cima, vence a que vem depois no CSS gerado (`bg-paper`). O "Salvar" e o "Excluir" da confirmação ficavam com texto claro sobre fundo claro. Agora cada botão do rodapé tem uma única cor de fundo (`FOOTER_SECONDARY`, `FOOTER_PRIMARY`, `FOOTER_DANGER`). Os testes do jsdom não pegam isso, porque não aplicam o CSS.
+- **Botões do rodapé usam `flex-auto` e `whitespace-nowrap`:** com `flex-1`, cada um ficava com metade do painel de 340px. "Continuar editando" quebrava em duas linhas dentro dos 40px de altura e encostava na borda de baixo. Agora a largura segue o texto, e o botão desce para outra linha só se não couber.
 - **No jsdom os dois "Salvar" do celular existem** (o do `DialogHeader` e o do rodapé), como já acontecia com o "Cancelar".
 
 ## Fora do escopo encontrado

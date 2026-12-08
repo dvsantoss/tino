@@ -419,7 +419,9 @@ const PANEL_SELECT =
   'focus-ring h-10 w-full appearance-none border border-line bg-paper pr-9 pl-3 text-ink';
 
 // Uma cor de fundo por botão: o cn não resolve conflito de classes e a ordem do CSS decidiria
-const FOOTER_BUTTON = 'focus-ring h-10 flex-1 border px-3 disabled:cursor-not-allowed';
+// Largura pelo texto, sem quebrar: "Continuar editando" não cabe em metade do painel
+const FOOTER_BUTTON =
+  'focus-ring h-10 flex-auto border px-3 whitespace-nowrap disabled:cursor-not-allowed';
 const FOOTER_SECONDARY = cn(
   FOOTER_BUTTON,
   'border-line bg-paper hover:bg-surface disabled:text-muted',
