@@ -16,6 +16,8 @@ export function CategoryHistory({ history }: { history: History }) {
   const pastTint = `color-mix(in oklab, ${history.color} 32%, var(--color-paper))`;
   // A média num tom mais escuro da mesma cor, para aparecer sobre o tom claro e sobre a barra cheia
   const averageShade = `color-mix(in oklab, ${history.color} 75%, var(--color-ink))`;
+  // Traço de 4px e espaço de 3px, iguais em todo navegador (o border-dashed não deixa escolher)
+  const averageDash = `repeating-linear-gradient(to right, ${averageShade} 0 4px, transparent 4px 7px)`;
 
   return (
     <section
@@ -47,8 +49,8 @@ export function CategoryHistory({ history }: { history: History }) {
           <div
             aria-hidden="true"
             title={`Média dos meses anteriores: ${formatBRL(average.total, { sign: 'none' })}`}
-            className="absolute inset-x-0 border-t border-dashed"
-            style={{ bottom: `${average.height}%`, borderTopColor: averageShade }}
+            className="absolute inset-x-0 h-px translate-y-1/2"
+            style={{ bottom: `${average.height}%`, backgroundImage: averageDash }}
           />
         )}
       </div>

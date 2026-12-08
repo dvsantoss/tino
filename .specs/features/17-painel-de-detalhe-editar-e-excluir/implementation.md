@@ -117,7 +117,7 @@ Nada. A coluna `note` já existia.
   - "Cancelar · Salvar" aparecem no rodapé ao lado de "Excluir" só com alteração; sem alteração, "Excluir" ocupa o rodapé sozinho (Dúvida 2).
   - O valor da receita fica verde (`text-positive`), como na lista; o artboard só mostra uma despesa.
   - No "Histórico em …", os meses anteriores usam um tom claro da cor da categoria (32% misturado ao `--color-paper`), e não o cinza do artboard. Pedido do dev (2026-12-08); o mês atual continua na cor cheia.
-  - Uma linha tracejada, num tom mais escuro da cor da categoria (75% misturado ao `--color-ink`), marca a média dos meses anteriores, a mesma da frase; o valor aparece ao passar o mouse. Também não está no artboard (pedido do dev, 2026-12-08).
+  - Uma linha tracejada, sem rótulo, marca a média dos meses anteriores, a mesma da frase. A linha tem traço de 4px e espaço de 3px, num tom mais escuro da cor da categoria (75% misturado ao `--color-ink`); o valor aparece ao passar o mouse. Também não está no artboard (pedido do dev, 2026-12-08).
   - O painel tem largura fixa de 340px (`w-85`); no artboard é `flex: 1 1 340px`, que na prática dá 340px ao lado da lista.
 - Celular: não há artboard. Usa o `Dialog` em tela cheia com o cabeçalho "Voltar · Transação · Salvar" do `MobileNovaTransacao.dc.html` (Dúvida 1).
 
