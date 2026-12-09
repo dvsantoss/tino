@@ -17,6 +17,7 @@ import type { TransactionDetail as Detail } from '@/domains/transactions/service
 import { categoryOptions } from '@/domains/transactions/utils/category-options';
 import { activeAccountsInOrder } from '@/domains/transactions/utils/default-account';
 import { formatTypedAmount } from '@/domains/transactions/utils/keypad';
+import { TRANSFER_LABEL } from '@/domains/transactions/utils/transaction-display';
 import { Button } from '@/shared/components/Button';
 import { DialogHeader } from '@/shared/components/DialogHeader';
 import { ChevronDownIcon, CloseIcon } from '@/shared/components/icons';
@@ -27,6 +28,8 @@ export const DETAIL_MESSAGES = {
   loading: 'Carregando transação…',
   loadError: 'Não foi possível abrir a transação.',
   confirmDelete: 'Excluir esta transação? Não dá para desfazer.',
+  confirmDeleteTransfer:
+    'Excluir esta transferência? As duas contas voltam ao saldo anterior. Não dá para desfazer.',
   confirmDiscard: 'Descartar as alterações?',
   deleteError: 'Não foi possível excluir. Tente de novo.',
 } as const;
@@ -167,6 +170,9 @@ function DetailForm({
   }
 
   const accountOptions = accountOptionsFor(accounts, detail.account);
+  // Transferência: sem tipo, categoria nem histórico; a conta vira De e Para
+  const transfer = detail.type === 'TRANSFER' ? detail : null;
+  const destinationOptions = transfer ? accountOptionsFor(accounts, transfer.toAccount) : [];
   const selectedCategory = categories.find((category) => category.id === values.categoryId);
   const busy = form.pending || remove.isPending;
 
@@ -182,7 +188,7 @@ function DetailForm({
     >
       {!isDesktop && (
         <DialogHeader
-          title="Transação"
+          title={transfer ? TRANSFER_LABEL : 'Transação'}
           titleId={titleId}
           cancelLabel="Voltar"
           onCancel={() => requestLeave(onClose)}
@@ -210,7 +216,7 @@ function DetailForm({
           <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] text-muted">
             <DateInput form={form} />
             <span aria-hidden="true">·</span>
-            <span className="truncate">{detail.account.name}</span>
+            <span className="truncate">{transfer ? TRANSFER_LABEL : detail.account.name}</span>
           </p>
           {isDesktop && (
             <button
@@ -225,7 +231,7 @@ function DetailForm({
         </div>
         {errors.date && <FieldError message={errors.date} />}
 
-        <TypeToggle value={values.type} onChange={form.changeType} />
+        {!transfer && <TypeToggle value={values.type} onChange={form.changeType} />}
 
         <div className="flex flex-col gap-1.5">
           <label className="sr-only" htmlFor="detail-description">
@@ -247,9 +253,10 @@ function DetailForm({
               className={cn(
                 'type-figure text-[40px] leading-[1.1]',
                 values.type === 'INCOME' && 'text-positive',
+                transfer && 'text-muted',
               )}
             >
-              {values.type === 'EXPENSE' ? '−R$' : '+R$'}
+              {AMOUNT_PREFIXES[values.type]}
             </span>
             <label className="sr-only" htmlFor="detail-amount">
               Valor
@@ -264,6 +271,7 @@ function DetailForm({
                 INLINE_INPUT,
                 'type-figure min-w-0 flex-1 text-[40px] leading-[1.1]',
                 values.type === 'INCOME' && 'text-positive',
+                transfer && 'text-muted',
               )}
             />
           </div>
@@ -271,52 +279,62 @@ function DetailForm({
         </div>
 
         <div className="flex flex-col gap-3.5">
-          <PanelField label="Categoria" htmlFor="detail-category" error={errors.categoryId}>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2"
-              style={{ backgroundColor: selectedCategory?.color }}
+          {values.type === 'TRANSFER' ? (
+            <TransferAccountFields
+              form={form}
+              originOptions={accountOptions}
+              destinationOptions={destinationOptions}
             />
-            <select
-              id="detail-category"
-              value={values.categoryId}
-              aria-invalid={errors.categoryId ? true : undefined}
-              onChange={(event) => form.change('categoryId', event.target.value)}
-              className={cn(PANEL_SELECT, 'pl-7')}
-            >
-              {values.categoryId === '' && (
-                <option value="" disabled>
-                  Escolha uma categoria
-                </option>
-              )}
-              {categoryOptions(categories, values.type).map(({ category, subcategories }) => [
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>,
-                ...subcategories.map((sub) => (
-                  <option key={sub.id} value={sub.id}>
-                    {category.name} › {sub.name}
-                  </option>
-                )),
-              ])}
-            </select>
-          </PanelField>
+          ) : (
+            <>
+              <PanelField label="Categoria" htmlFor="detail-category" error={errors.categoryId}>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2"
+                  style={{ backgroundColor: selectedCategory?.color }}
+                />
+                <select
+                  id="detail-category"
+                  value={values.categoryId}
+                  aria-invalid={errors.categoryId ? true : undefined}
+                  onChange={(event) => form.change('categoryId', event.target.value)}
+                  className={cn(PANEL_SELECT, 'pl-7')}
+                >
+                  {values.categoryId === '' && (
+                    <option value="" disabled>
+                      Escolha uma categoria
+                    </option>
+                  )}
+                  {categoryOptions(categories, values.type).map(({ category, subcategories }) => [
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>,
+                    ...subcategories.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {category.name} › {sub.name}
+                      </option>
+                    )),
+                  ])}
+                </select>
+              </PanelField>
 
-          <PanelField label="Conta" htmlFor="detail-account" error={errors.accountId}>
-            <select
-              id="detail-account"
-              value={values.accountId}
-              aria-invalid={errors.accountId ? true : undefined}
-              onChange={(event) => form.change('accountId', event.target.value)}
-              className={PANEL_SELECT}
-            >
-              {accountOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </PanelField>
+              <PanelField label="Conta" htmlFor="detail-account" error={errors.accountId}>
+                <select
+                  id="detail-account"
+                  value={values.accountId}
+                  aria-invalid={errors.accountId ? true : undefined}
+                  onChange={(event) => form.change('accountId', event.target.value)}
+                  className={PANEL_SELECT}
+                >
+                  {accountOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </PanelField>
+            </>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="detail-note" className="text-[13px] text-muted">
@@ -338,7 +356,7 @@ function DetailForm({
           </div>
         </div>
 
-        <CategoryHistory history={detail.categoryHistory} />
+        {detail.type !== 'TRANSFER' && <CategoryHistory history={detail.categoryHistory} />}
 
         {form.submitError && (
           <p role="alert" className="type-note text-alert">
@@ -349,7 +367,9 @@ function DetailForm({
         <div className="mt-auto flex flex-col gap-2.5">
           {step === 'confirm-delete' && (
             <Confirmation
-              message={DETAIL_MESSAGES.confirmDelete}
+              message={
+                transfer ? DETAIL_MESSAGES.confirmDeleteTransfer : DETAIL_MESSAGES.confirmDelete
+              }
               cancelLabel="Cancelar"
               confirmLabel={remove.isPending ? 'Excluindo…' : 'Excluir'}
               disabled={busy}
@@ -408,6 +428,67 @@ function DetailForm({
         </div>
       </div>
     </form>
+  );
+}
+
+// A transferência mostra "⇄", como no extrato; o tipo dela não muda pelo detalhe
+const AMOUNT_PREFIXES = { EXPENSE: '−R$', INCOME: '+R$', TRANSFER: '⇄ R$' } as const;
+
+type AccountOption = { id: string; label: string };
+
+// De e Para no lugar de Categoria e Conta; o destino não oferece a origem
+function TransferAccountFields({
+  form,
+  originOptions,
+  destinationOptions,
+}: {
+  form: EditTransactionFormState;
+  originOptions: AccountOption[];
+  destinationOptions: AccountOption[];
+}) {
+  const { values, errors } = form;
+
+  return (
+    <>
+      <PanelField label="De" htmlFor="detail-from" error={errors.accountId}>
+        <select
+          id="detail-from"
+          value={values.accountId}
+          aria-invalid={errors.accountId ? true : undefined}
+          onChange={(event) => form.change('accountId', event.target.value)}
+          className={PANEL_SELECT}
+        >
+          {originOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </PanelField>
+
+      <PanelField label="Para" htmlFor="detail-to" error={errors.toAccountId}>
+        <select
+          id="detail-to"
+          value={values.toAccountId}
+          aria-invalid={errors.toAccountId ? true : undefined}
+          onChange={(event) => form.change('toAccountId', event.target.value)}
+          className={PANEL_SELECT}
+        >
+          {values.toAccountId === '' && (
+            <option value="" disabled>
+              Escolha uma conta
+            </option>
+          )}
+          {destinationOptions
+            .filter((option) => option.id !== values.accountId)
+            .map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+        </select>
+      </PanelField>
+    </>
   );
 }
 

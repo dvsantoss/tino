@@ -6,7 +6,10 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SAVED_MESSAGE } from '@/domains/transactions/components/NewTransactionForm';
+import {
+  NOT_ENOUGH_ACCOUNTS_MESSAGE,
+  SAVED_MESSAGE,
+} from '@/domains/transactions/components/NewTransactionForm';
 import { NewTransactionPanel } from '@/domains/transactions/components/NewTransactionPanel';
 import { LAST_ACCOUNT_STORAGE_KEY } from '@/domains/transactions/utils/default-account';
 import { account, category } from '@/shared/testing/fixtures';
@@ -27,8 +30,14 @@ const CATEGORIES = [LEISURE, SHOWS, HEALTH, SALARY];
 // Meio-dia de 22/11 em São Paulo
 const NOW = new Date('2026-11-22T15:00:00Z');
 
+const RESERVE = account({ id: 'reserve', name: 'Reserva' });
+
 function renderPanel(
-  props: Partial<{ createAnother: boolean; categories: typeof CATEGORIES }> = {},
+  props: Partial<{
+    createAnother: boolean;
+    categories: typeof CATEGORIES;
+    accounts: (typeof CHECKING)[];
+  }> = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onClose = vi.fn();
@@ -36,7 +45,7 @@ function renderPanel(
   render(
     <QueryClientProvider client={queryClient}>
       <NewTransactionPanel
-        accounts={[CHECKING, CARD]}
+        accounts={props.accounts ?? [CHECKING, CARD]}
         categories={props.categories ?? CATEGORIES}
         initialAccountId="checking"
         titleId="title"
@@ -76,7 +85,7 @@ describe('NewTransactionForm (desktop)', () => {
     expect(screen.getByRole('button', { name: 'Hoje' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByLabelText<HTMLSelectElement>('Conta').value).toBe('checking');
     expect(screen.getByLabelText('Descrição')).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Transferência' })).toBeNull();
+    expect(typeButton('Transferência').getAttribute('aria-pressed')).toBe('false');
     await waitFor(() => expect(document.activeElement).toBe(amountInput()));
   });
 
@@ -298,5 +307,86 @@ describe('NewTransactionForm (desktop)', () => {
     await user.click(screen.getByRole('button', { name: 'Fechar' }));
 
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  describe('transferência', () => {
+    const optionsOf = (label: string) =>
+      Array.from(screen.getByLabelText<HTMLSelectElement>(label).options)
+        .filter((option) => !option.disabled)
+        .map((option) => option.textContent);
+
+    it('troca categoria e conta por De e Para, com o valor sem sinal', async () => {
+      const { user } = renderPanel({ accounts: [CHECKING, CARD, RESERVE] });
+
+      await user.click(typeButton('Transferência'));
+
+      expect(typeButton('Transferência').getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByRole('group', { name: 'Categoria' })).toBeNull();
+      expect(screen.queryByLabelText('Conta')).toBeNull();
+      expect(screen.getByLabelText<HTMLSelectElement>('De').value).toBe('checking');
+      expect(screen.getByLabelText<HTMLSelectElement>('Para').value).toBe('');
+      expect(optionsOf('Para')).toEqual(['Cartão principal', 'Reserva']);
+      expect(screen.getByText('R$')).toBeDefined();
+      expect(screen.queryByText('−R$')).toBeNull();
+    });
+
+    it('salva a transferência com origem e destino', async () => {
+      const { user, onClose } = renderPanel({ accounts: [CHECKING, CARD, RESERVE] });
+
+      await user.click(typeButton('Transferência'));
+      await user.type(amountInput(), '150000');
+      await user.selectOptions(screen.getByLabelText('Para'), 'reserve');
+      await user.click(screen.getByRole('button', { name: /Salvar/ }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(service.createTransaction.mock.calls[0]?.[0]).toEqual({
+        type: 'TRANSFER',
+        amount: 150000,
+        description: undefined,
+        date: '2026-11-22',
+        accountId: 'checking',
+        toAccountId: 'reserve',
+      });
+    });
+
+    it('pede o destino e o limpa quando a origem vira a mesma conta', async () => {
+      const { user } = renderPanel({ accounts: [CHECKING, CARD, RESERVE] });
+
+      await user.click(typeButton('Transferência'));
+      await user.type(amountInput(), '1000');
+      await user.click(screen.getByRole('button', { name: /Salvar/ }));
+      expect(screen.getByText(TRANSACTION_MESSAGES.toAccountRequired)).toBeDefined();
+
+      await user.selectOptions(screen.getByLabelText('Para'), 'reserve');
+      await user.selectOptions(screen.getByLabelText('De'), 'reserve');
+
+      expect(screen.getByLabelText<HTMLSelectElement>('Para').value).toBe('');
+      expect(optionsOf('Para')).toEqual(['Conta corrente', 'Cartão principal']);
+      expect(service.createTransaction).not.toHaveBeenCalled();
+    });
+
+    it('volta para despesa sem levar o destino e pede a categoria de novo', async () => {
+      const { user } = renderPanel({ accounts: [CHECKING, CARD, RESERVE] });
+
+      await user.click(chip('Categoria', 'Saúde'));
+      await user.click(typeButton('Transferência'));
+      await user.selectOptions(screen.getByLabelText('Para'), 'reserve');
+      await user.click(typeButton('Despesa'));
+
+      expect(screen.getByLabelText<HTMLSelectElement>('Conta').value).toBe('checking');
+      expect(chip('Categoria', 'Saúde').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('com uma conta ativa só, avisa e não deixa salvar', async () => {
+      const { user } = renderPanel({ accounts: [CHECKING] });
+
+      await user.click(typeButton('Transferência'));
+
+      expect(screen.getByText(NOT_ENOUGH_ACCOUNTS_MESSAGE, { exact: false })).toBeDefined();
+      expect(screen.getByRole('link', { name: 'Criar conta' }).getAttribute('href')).toBe(
+        '/contas',
+      );
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: /Salvar/ }).disabled).toBe(true);
+    });
   });
 });

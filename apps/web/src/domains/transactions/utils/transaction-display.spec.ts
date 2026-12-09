@@ -5,6 +5,7 @@ import type { TransactionListItem } from '@/domains/transactions/services/transa
 import {
   accountDisplay,
   amountDisplay,
+  amountPrefix,
   categoryDisplay,
   countLabel,
   dayTotalDisplay,
@@ -37,6 +38,14 @@ describe('amountDisplay', () => {
     expect(amountDisplay(INCOME)).toEqual({ text: `+R$${NBSP}1.050,00`, tone: 'positive' });
     expect(amountDisplay(EXPENSE)).toEqual({ text: `−R$${NBSP}68,60`, tone: 'neutral' });
     expect(amountDisplay(TRANSFER)).toEqual({ text: `⇄ R$${NBSP}1.500,00`, tone: 'muted' });
+  });
+});
+
+describe('amountPrefix', () => {
+  it('despesa "−R$", receita "+R$" e transferência só "R$"', () => {
+    expect(amountPrefix('EXPENSE')).toBe('−R$');
+    expect(amountPrefix('INCOME')).toBe('+R$');
+    expect(amountPrefix('TRANSFER')).toBe('R$');
   });
 });
 

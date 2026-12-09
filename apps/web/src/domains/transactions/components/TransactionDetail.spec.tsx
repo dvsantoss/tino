@@ -13,7 +13,7 @@ import {
   type TransactionDetailHandle,
 } from '@/domains/transactions/components/TransactionDetail';
 import * as transactionsService from '@/domains/transactions/services/transactions';
-import { account, category, transactionDetail } from '@/shared/testing/fixtures';
+import { account, category, transactionDetail, transferDetail } from '@/shared/testing/fixtures';
 
 vi.mock('@/domains/transactions/services/transactions');
 
@@ -22,6 +22,7 @@ const service = vi.mocked(transactionsService);
 const ACCOUNTS = [
   account({ id: 'card', name: 'Cartão de crédito', type: 'CREDIT_CARD' }),
   account({ id: 'savings', name: 'Reserva', type: 'SAVINGS' }),
+  account({ id: 'checking', name: 'Conta corrente' }),
 ];
 const CATEGORIES = [
   category({ id: 'leisure', name: 'Lazer' }),
@@ -266,5 +267,77 @@ describe('TransactionDetail', () => {
 
     await user.type(screen.getByLabelText('Nota'), '!');
     expect(screen.getAllByRole('button', { name: 'Salvar' })).toHaveLength(2);
+  });
+
+  describe('transferência', () => {
+    const TRANSFER = transferDetail({
+      id: 't1',
+      account: { id: 'checking', name: 'Conta corrente', archived: false },
+      toAccount: { id: 'savings', name: 'Reserva', archived: false },
+    });
+
+    beforeEach(() => service.getTransaction.mockResolvedValue(TRANSFER));
+
+    it('mostra De e Para, o valor com "⇄", sem tipo, categoria nem histórico', async () => {
+      renderDetail();
+
+      expect(await screen.findByDisplayValue('Reserva do mês')).toBeTruthy();
+      expect(screen.getByText('Transferência', { selector: 'span' })).toBeTruthy();
+      expect(screen.getByText('⇄ R$')).toBeTruthy();
+      expect(amountInput().value).toBe('1.500,00');
+      expect(screen.getByLabelText<HTMLSelectElement>('De').value).toBe('checking');
+      expect(screen.getByLabelText<HTMLSelectElement>('Para').value).toBe('savings');
+      expect(
+        Array.from(screen.getByLabelText<HTMLSelectElement>('Para').options).map(
+          (option) => option.value,
+        ),
+      ).not.toContain('checking');
+      expect(screen.queryByRole('group', { name: 'Tipo' })).toBeNull();
+      expect(screen.queryByLabelText('Categoria')).toBeNull();
+      expect(screen.queryByText(/Histórico em/)).toBeNull();
+    });
+
+    it('salva o corpo da transferência com as duas contas', async () => {
+      service.updateTransaction.mockResolvedValue({ ...TRANSFER, amount: 20000 });
+      const { user } = renderDetail();
+      await screen.findByDisplayValue('Reserva do mês');
+
+      await user.clear(amountInput());
+      await user.type(amountInput(), '20000');
+      await user.selectOptions(screen.getByLabelText('Para'), 'card');
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(service.updateTransaction).toHaveBeenCalledWith('t1', {
+        type: 'TRANSFER',
+        amount: 20000,
+        description: 'Reserva do mês',
+        date: '2026-11-21',
+        accountId: 'checking',
+        toAccountId: 'card',
+        note: null,
+      });
+    });
+
+    it('pede a confirmação própria da transferência antes de excluir', async () => {
+      service.deleteTransaction.mockResolvedValue();
+      const { user, onDeleted } = renderDetail();
+      await screen.findByDisplayValue('Reserva do mês');
+
+      await user.click(screen.getByRole('button', { name: 'Excluir' }));
+      expect(screen.getByText(DETAIL_MESSAGES.confirmDeleteTransfer)).toBeTruthy();
+      expect(service.deleteTransaction).not.toHaveBeenCalled();
+
+      const confirmation = screen.getByText(DETAIL_MESSAGES.confirmDeleteTransfer).parentElement!;
+      await user.click(within(confirmation).getByRole('button', { name: 'Excluir' }));
+
+      expect(service.deleteTransaction).toHaveBeenCalledWith('t1');
+      expect(onDeleted).toHaveBeenCalled();
+    });
+
+    it('no celular, o título é "Transferência"', async () => {
+      renderDetail({ isDesktop: false });
+
+      expect(await screen.findByRole('heading', { name: 'Transferência' })).toBeTruthy();
+    });
   });
 });

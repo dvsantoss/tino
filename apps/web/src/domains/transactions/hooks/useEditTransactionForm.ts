@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntryType } from '@repo/shared';
+import type { TransactionType } from '@repo/shared';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 
@@ -18,13 +18,15 @@ export const SAVE_ERROR = 'Não foi possível salvar. Tente de novo.';
 
 // O valor vai sem sinal para o campo: o tipo diz se é despesa ou receita
 export function toEditValues(detail: TransactionDetail): EditTransactionValues {
+  const transfer = detail.type === 'TRANSFER';
   return {
     type: detail.type,
     amount: digitsToAmount(String(Math.abs(detail.amount))),
     description: detail.description,
     date: detail.date,
     accountId: detail.account.id,
-    categoryId: detail.category.id,
+    toAccountId: transfer ? detail.toAccount.id : '',
+    categoryId: transfer ? '' : detail.category.id,
     note: detail.note ?? '',
   };
 }
@@ -67,11 +69,16 @@ export function useEditTransactionForm(detail: TransactionDetail) {
     field: Field,
     value: EditTransactionValues[Field],
   ) {
-    setValues((current) => ({ ...current, [field]: value }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      // Origem igual ao destino não vale: o destino volta a ser escolhido
+      if (field === 'accountId' && value === current.toAccountId) next.toAccountId = '';
+      return next;
+    });
   }
 
   // A categoria escolhida é de um tipo: trocar o tipo a descarta
-  function changeType(type: EntryType) {
+  function changeType(type: TransactionType) {
     setValues((current) =>
       current.type === type ? current : { ...current, type, categoryId: '' },
     );

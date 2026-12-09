@@ -12,8 +12,6 @@ import { z } from 'zod';
 
 import { offsetSchema } from '@shared/pagination/pagination.js';
 
-const type = z.enum(ENTRY_TYPES, { error: TRANSACTION_MESSAGES.typeRequired });
-
 // Centavos positivos: o sinal vem do tipo e é aplicado no service
 const amount = z
   .number({
@@ -30,24 +28,13 @@ const date = z
   .string({ error: TRANSACTION_MESSAGES.dateInvalid })
   .refine(isIsoDate, TRANSACTION_MESSAGES.dateInvalid);
 
-// Vazia vira ausente: o service grava o nome da categoria no lugar
+// Vazia vira ausente: o service grava a descrição padrão no lugar
 const description = z
   .string()
   .trim()
   .max(TRANSACTION_DESCRIPTION_MAX_LENGTH, TRANSACTION_MESSAGES.descriptionTooLong)
   .optional()
   .transform((value) => value || undefined);
-
-export const createTransactionSchema = z.object({
-  type,
-  amount,
-  date,
-  description,
-  accountId: z.uuid(TRANSACTION_MESSAGES.accountRequired),
-  categoryId: z.uuid(TRANSACTION_MESSAGES.categoryRequired),
-});
-
-export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 
 // Ausente, nula, vazia ou só com espaços: sem nota
 const note = z
@@ -57,10 +44,59 @@ const note = z
   .nullish()
   .transform((value) => value || null);
 
+const entryFields = {
+  type: z.enum(ENTRY_TYPES),
+  amount,
+  date,
+  description,
+  accountId: z.uuid(TRANSACTION_MESSAGES.accountRequired),
+  categoryId: z.uuid(TRANSACTION_MESSAGES.categoryRequired),
+};
+
+// accountId é a origem, como a conta da linha no extrato
+const transferFields = {
+  type: z.literal('TRANSFER'),
+  amount,
+  date,
+  description,
+  accountId: z.uuid(TRANSACTION_MESSAGES.fromAccountRequired),
+  toAccountId: z.uuid(TRANSACTION_MESSAGES.toAccountRequired),
+};
+
+function withDistinctAccounts<T extends z.ZodObject<typeof transferFields>>(schema: T) {
+  return schema.refine((transfer) => transfer.accountId !== transfer.toAccountId, {
+    path: ['toAccountId'],
+    message: TRANSACTION_MESSAGES.sameAccount,
+  });
+}
+
+// O type escolhe as regras; ausente ou desconhecido cai na mensagem do tipo
+const typeError = { error: TRANSACTION_MESSAGES.typeRequired };
+
+export const createTransactionSchema = z.discriminatedUnion(
+  'type',
+  [z.object(entryFields), withDistinctAccounts(z.object(transferFields))],
+  typeError,
+);
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+
+export type CreateEntryInput = Extract<CreateTransactionInput, { type: 'EXPENSE' | 'INCOME' }>;
+
+export type CreateTransferInput = Extract<CreateTransactionInput, { type: 'TRANSFER' }>;
+
 // O formulário manda tudo: as regras se cruzam (categoria do tipo, sinal pelo tipo)
-export const updateTransactionSchema = createTransactionSchema.extend({ note });
+export const updateTransactionSchema = z.discriminatedUnion(
+  'type',
+  [z.object({ ...entryFields, note }), withDistinctAccounts(z.object({ ...transferFields, note }))],
+  typeError,
+);
 
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+
+export type UpdateEntryInput = Extract<UpdateTransactionInput, { type: 'EXPENSE' | 'INCOME' }>;
+
+export type UpdateTransferInput = Extract<UpdateTransactionInput, { type: 'TRANSFER' }>;
 
 export const transactionParamsSchema = z.object({
   id: z.uuid(TRANSACTION_MESSAGES.transactionNotFound),

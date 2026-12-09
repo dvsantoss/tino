@@ -11,7 +11,7 @@ import {
   updateTransaction,
   type TransactionDetail,
 } from '@/domains/transactions/services/transactions';
-import { transactionDetail } from '@/shared/testing/fixtures';
+import { transactionDetail, transferDetail } from '@/shared/testing/fixtures';
 
 vi.mock('@/domains/transactions/services/transactions', () => ({
   updateTransaction: vi.fn(),
@@ -47,10 +47,54 @@ describe('useEditTransactionForm', () => {
       description: 'Ingresso festival',
       date: '2026-11-21',
       accountId: 'card',
+      toAccountId: '',
       categoryId: 'shows',
       note: 'Com a galera',
     });
     expect(result.current.isDirty).toBe(false);
+  });
+
+  it('parte da transferência com origem, destino, sem categoria, e salva o corpo dela', async () => {
+    const transfer = transferDetail({ id: 'out', note: 'Reserva' });
+    vi.mocked(updateTransaction).mockResolvedValue(transfer);
+    const { result } = renderForm(transfer);
+
+    expect(result.current.values).toEqual({
+      type: 'TRANSFER',
+      amount: '1.500,00',
+      description: 'Reserva do mês',
+      date: '2026-11-21',
+      accountId: 'checking',
+      toAccountId: 'reserve',
+      categoryId: '',
+      note: 'Reserva',
+    });
+
+    act(() => result.current.change('amount', '2.000,00'));
+    await act(async () => {
+      await result.current.submit();
+    });
+
+    expect(vi.mocked(updateTransaction).mock.calls[0]).toEqual([
+      'out',
+      {
+        type: 'TRANSFER',
+        amount: 200000,
+        description: 'Reserva do mês',
+        date: '2026-11-21',
+        accountId: 'checking',
+        toAccountId: 'reserve',
+        note: 'Reserva',
+      },
+    ]);
+  });
+
+  it('limpa o destino quando a origem vira a mesma conta', () => {
+    const { result } = renderForm(transferDetail({ id: 'out' }));
+
+    act(() => result.current.change('accountId', 'reserve'));
+
+    expect(result.current.values).toMatchObject({ accountId: 'reserve', toAccountId: '' });
   });
 
   it('sabe quando há alteração e volta ao original no reset', () => {

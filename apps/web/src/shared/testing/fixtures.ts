@@ -2,7 +2,7 @@ import { CATEGORY_COLORS } from '@repo/shared';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
-import type { TransactionDetail } from '@/domains/transactions/services/transactions';
+import type { EntryDetail, TransferDetail } from '@/domains/transactions/services/transactions';
 
 // Dados mínimos para os testes; só o que importa ao cenário vem por parâmetro
 export function account(overrides: Partial<Account> & Pick<Account, 'id' | 'name'>): Account {
@@ -30,8 +30,8 @@ export function category(overrides: Partial<Category> & Pick<Category, 'id' | 'n
 }
 
 export function transactionDetail(
-  overrides: Partial<TransactionDetail> & Pick<TransactionDetail, 'id'>,
-): TransactionDetail {
+  overrides: Partial<EntryDetail> & Pick<EntryDetail, 'id'>,
+): EntryDetail {
   return {
     type: 'EXPENSE',
     amount: -38000,
@@ -52,6 +52,21 @@ export function transactionDetail(
         '2026-11-01',
       ].map((month) => ({ month, total: 0 })),
     },
+    ...overrides,
+  };
+}
+
+export function transferDetail(
+  overrides: Partial<TransferDetail> & Pick<TransferDetail, 'id'>,
+): TransferDetail {
+  return {
+    type: 'TRANSFER',
+    amount: 150000,
+    date: '2026-11-21',
+    description: 'Reserva do mês',
+    note: null,
+    account: { id: 'checking', name: 'Conta corrente', archived: false },
+    toAccount: { id: 'reserve', name: 'Reserva', archived: false },
     ...overrides,
   };
 }

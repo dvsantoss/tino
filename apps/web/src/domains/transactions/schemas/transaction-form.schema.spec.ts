@@ -13,6 +13,7 @@ const VALID: TransactionFormValues = {
   description: ' Ingresso festival ',
   date: '2026-11-21',
   accountId: 'checking',
+  toAccountId: '',
   categoryId: 'shows',
 };
 
@@ -24,9 +25,12 @@ function errorsOf(values: Partial<TransactionFormValues>) {
 describe('transactionFormSchema', () => {
   it('converte o valor para centavos positivos e limpa a descrição', () => {
     expect(transactionFormSchema.parse(VALID)).toEqual({
-      ...VALID,
+      type: 'EXPENSE',
       amount: 76000,
       description: 'Ingresso festival',
+      date: '2026-11-21',
+      accountId: 'checking',
+      categoryId: 'shows',
     });
   });
 
@@ -54,5 +58,42 @@ describe('transactionFormSchema', () => {
     expect(errorsOf({ description: 'a'.repeat(81) }).description).toBe(
       TRANSACTION_MESSAGES.descriptionTooLong,
     );
+  });
+});
+
+describe('transactionFormSchema na transferência', () => {
+  const TRANSFER: TransactionFormValues = {
+    ...VALID,
+    type: 'TRANSFER',
+    amount: '1.500,00',
+    accountId: 'checking',
+    toAccountId: 'reserve',
+  };
+
+  it('sai no corpo da transferência, sem a categoria', () => {
+    expect(transactionFormSchema.parse(TRANSFER)).toEqual({
+      type: 'TRANSFER',
+      amount: 150000,
+      description: 'Ingresso festival',
+      date: '2026-11-21',
+      accountId: 'checking',
+      toAccountId: 'reserve',
+    });
+  });
+
+  it('pede origem e destino e recusa a mesma conta no campo do destino', () => {
+    expect(errorsOf({ ...TRANSFER, accountId: '' }).accountId).toBe(
+      TRANSACTION_MESSAGES.fromAccountRequired,
+    );
+    expect(errorsOf({ ...TRANSFER, toAccountId: '' }).toAccountId).toBe(
+      TRANSACTION_MESSAGES.toAccountRequired,
+    );
+    expect(errorsOf({ ...TRANSFER, toAccountId: 'checking' }).toAccountId).toBe(
+      TRANSACTION_MESSAGES.sameAccount,
+    );
+  });
+
+  it('não pede categoria', () => {
+    expect(errorsOf({ ...TRANSFER, categoryId: '' })).toEqual({});
   });
 });

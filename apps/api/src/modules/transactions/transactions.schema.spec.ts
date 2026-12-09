@@ -14,6 +14,7 @@ import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
 
 const ACCOUNT_ID = '0192f2c0-0000-7000-8000-000000000001';
 const CATEGORY_ID = '0192f2c0-0000-7000-8000-000000000002';
+const TO_ACCOUNT_ID = '0192f2c0-0000-7000-8000-000000000003';
 const VALID = {
   type: 'EXPENSE',
   amount: 76000,
@@ -52,13 +53,17 @@ describe('createTransactionSchema', () => {
     expect(createTransactionSchema.parse({ ...VALID, userId: 'x', note: 'y' })).toEqual(VALID);
   });
 
-  it('recusa transferência e tipo desconhecido', () => {
-    expect(errorOf(createTransactionSchema, { ...VALID, type: 'TRANSFER' })).toBe(
-      TRANSACTION_MESSAGES.typeRequired,
-    );
+  it('recusa tipo ausente ou desconhecido', () => {
     expect(errorOf(createTransactionSchema, { ...VALID, type: undefined })).toBe(
       TRANSACTION_MESSAGES.typeRequired,
     );
+    expect(errorOf(createTransactionSchema, { ...VALID, type: 'LOAN' })).toBe(
+      TRANSACTION_MESSAGES.typeRequired,
+    );
+  });
+
+  it('descarta o destino de uma receita ou despesa', () => {
+    expect(createTransactionSchema.parse({ ...VALID, toAccountId: TO_ACCOUNT_ID })).toEqual(VALID);
   });
 
   it.each([
@@ -106,6 +111,62 @@ describe('createTransactionSchema', () => {
     );
     expect(errorOf(createTransactionSchema, { ...VALID, categoryId: '' })).toBe(
       TRANSACTION_MESSAGES.categoryRequired,
+    );
+  });
+});
+
+describe('createTransactionSchema na transferência', () => {
+  const TRANSFER = {
+    type: 'TRANSFER',
+    amount: 50000,
+    date: '2026-11-21',
+    accountId: ACCOUNT_ID,
+    toAccountId: TO_ACCOUNT_ID,
+  };
+
+  it('aceita origem e destino e descarta a categoria', () => {
+    expect(createTransactionSchema.parse({ ...TRANSFER, categoryId: CATEGORY_ID })).toEqual({
+      ...TRANSFER,
+      description: undefined,
+    });
+  });
+
+  it('recusa origem e destino ausentes ou malformados', () => {
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, accountId: undefined })).toBe(
+      TRANSACTION_MESSAGES.fromAccountRequired,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, toAccountId: 'abc' })).toBe(
+      TRANSACTION_MESSAGES.toAccountRequired,
+    );
+  });
+
+  it('recusa a mesma conta na origem e no destino, no campo do destino', () => {
+    const result = createTransactionSchema.safeParse({ ...TRANSFER, toAccountId: ACCOUNT_ID });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: ['toAccountId'], message: TRANSACTION_MESSAGES.sameAccount }),
+    ]);
+  });
+
+  it('valida valor, data e descrição como na receita e na despesa', () => {
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, amount: 0 })).toBe(
+      TRANSACTION_MESSAGES.amountRequired,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, date: '2026-02-30' })).toBe(
+      TRANSACTION_MESSAGES.dateInvalid,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, description: 'a'.repeat(81) })).toBe(
+      TRANSACTION_MESSAGES.descriptionTooLong,
+    );
+  });
+
+  it('aceita a nota na edição e ainda recusa a mesma conta', () => {
+    expect(updateTransactionSchema.parse({ ...TRANSFER, note: ' Reserva ' })).toMatchObject({
+      type: 'TRANSFER',
+      note: 'Reserva',
+    });
+    expect(errorOf(updateTransactionSchema, { ...TRANSFER, toAccountId: ACCOUNT_ID })).toBe(
+      TRANSACTION_MESSAGES.sameAccount,
     );
   });
 });
@@ -254,7 +315,7 @@ describe('updateTransactionSchema', () => {
     expect(errorOf(updateTransactionSchema, { ...VALID, amount: 0 })).toBe(
       TRANSACTION_MESSAGES.amountRequired,
     );
-    expect(errorOf(updateTransactionSchema, { ...VALID, type: 'TRANSFER' })).toBe(
+    expect(errorOf(updateTransactionSchema, { ...VALID, type: undefined })).toBe(
       TRANSACTION_MESSAGES.typeRequired,
     );
   });

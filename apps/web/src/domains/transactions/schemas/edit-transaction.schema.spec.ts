@@ -13,6 +13,7 @@ const VALID: EditTransactionValues = {
   description: 'Ingresso festival',
   date: '2026-11-21',
   accountId: 'conta',
+  toAccountId: '',
   categoryId: 'categoria',
   note: '  Com a galera  ',
 };
@@ -46,6 +47,32 @@ describe('editTransactionSchema', () => {
     expect(toEditTransactionErrors(result.error!)).toEqual({
       amount: TRANSACTION_MESSAGES.amountRequired,
       note: TRANSACTION_MESSAGES.noteTooLong,
+    });
+  });
+});
+
+describe('editTransactionSchema na transferência', () => {
+  it('sai no corpo da transferência com a nota e recusa a mesma conta', () => {
+    const transfer: EditTransactionValues = {
+      ...VALID,
+      type: 'TRANSFER',
+      categoryId: '',
+      toAccountId: 'reserva',
+    };
+
+    expect(editTransactionSchema.parse(transfer)).toEqual({
+      type: 'TRANSFER',
+      amount: 38000,
+      description: 'Ingresso festival',
+      date: '2026-11-21',
+      accountId: 'conta',
+      toAccountId: 'reserva',
+      note: 'Com a galera',
+    });
+
+    const same = editTransactionSchema.safeParse({ ...transfer, toAccountId: 'conta' });
+    expect(toEditTransactionErrors(same.error!)).toEqual({
+      toAccountId: TRANSACTION_MESSAGES.sameAccount,
     });
   });
 });

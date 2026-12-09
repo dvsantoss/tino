@@ -1,6 +1,6 @@
 'use client';
 
-import type { EntryType } from '@repo/shared';
+import type { TransactionType } from '@repo/shared';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 
@@ -44,6 +44,7 @@ export function useNewTransactionForm({
     description: '',
     date: quickDates().today,
     accountId: initialAccountId,
+    toAccountId: '',
     categoryId: '',
   }));
   const [errors, setErrors] = useState<TransactionFormErrors>({});
@@ -55,14 +56,19 @@ export function useNewTransactionForm({
     field: Field,
     value: TransactionFormValues[Field],
   ) {
-    setValues((current) => ({ ...current, [field]: value }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      // Origem igual ao destino não vale: o destino volta a ser escolhido
+      if (field === 'accountId' && value === current.toAccountId) next.toAccountId = '';
+      return next;
+    });
     setSaved(false);
   }
 
-  // A categoria escolhida é de um tipo: trocar o tipo a descarta
-  function changeType(type: EntryType) {
+  // A categoria é de um tipo e o destino só existe na transferência: trocar o tipo descarta os dois
+  function changeType(type: TransactionType) {
     setValues((current) =>
-      current.type === type ? current : { ...current, type, categoryId: '' },
+      current.type === type ? current : { ...current, type, categoryId: '', toAccountId: '' },
     );
     setSaved(false);
   }
@@ -91,7 +97,7 @@ export function useNewTransactionForm({
       onClose();
       return;
     }
-    // Mantém tipo, conta e data para o próximo lançamento
+    // Mantém tipo, contas e data para o próximo lançamento
     setValues((current) => ({ ...current, amount: '', description: '', categoryId: '' }));
     setSaved(true);
     onSavedAgain?.();
