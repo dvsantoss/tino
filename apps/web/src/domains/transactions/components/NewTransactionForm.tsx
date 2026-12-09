@@ -1,5 +1,6 @@
 'use client';
 
+import { TRANSACTION_TYPES, type EntryType } from '@repo/shared';
 import Link from 'next/link';
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 
@@ -21,6 +22,7 @@ import {
   type QuickDate,
 } from '@/domains/transactions/utils/quick-dates';
 import { formatTypedAmount } from '@/domains/transactions/utils/keypad';
+import { amountPrefix } from '@/domains/transactions/utils/transaction-display';
 import { isSaveShortcut, saveShortcutLabel } from '@/domains/transactions/utils/shortcut-label';
 import { Button } from '@/shared/components/Button';
 import { DialogHeader } from '@/shared/components/DialogHeader';
@@ -38,6 +40,19 @@ export const NO_CATEGORY_MESSAGES = {
   INCOME: 'Você ainda não tem categorias de receita.',
 } as const;
 
+export const NOT_ENOUGH_ACCOUNTS_MESSAGE =
+  'Você precisa de pelo menos duas contas ativas para transferir.';
+
+// Contas ativas no destino, menos a origem
+export function destinationAccounts(accounts: Account[], originId: string): Account[] {
+  return accounts.filter((account) => account.id !== originId);
+}
+
+// Transferir pede duas contas ativas; sem elas, o formulário não salva
+export function cannotTransfer(type: string, accounts: Account[]): boolean {
+  return type === 'TRANSFER' && accounts.length < 2;
+}
+
 type NewTransactionFormProps = {
   form: NewTransactionFormState;
   accounts: Account[];
@@ -49,7 +64,7 @@ type NewTransactionFormProps = {
   onCancel: () => void;
 };
 
-// Modal do NovaTransacao.dc.html, sem Transferência, parcelamento, Repetir, Tags e regras
+// Modal do NovaTransacao.dc.html, sem parcelamento, Repetir, Tags e regras
 export function NewTransactionForm({
   form,
   accounts,
@@ -62,6 +77,8 @@ export function NewTransactionForm({
 }: NewTransactionFormProps) {
   const { values, errors } = form;
   const formRef = useRef<HTMLFormElement>(null);
+  const isTransfer = values.type === 'TRANSFER';
+  const blocked = cannotTransfer(values.type, accounts);
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if (!isSaveShortcut(event)) return;
@@ -83,7 +100,7 @@ export function NewTransactionForm({
       <DialogHeader title="Nova transação" titleId={titleId} onCancel={onCancel} />
 
       <div className="flex flex-1 flex-col gap-4.5 overflow-y-auto px-6 py-5">
-        <TypeToggle value={values.type} onChange={form.changeType} />
+        <TypeToggle value={values.type} onChange={form.changeType} types={TRANSACTION_TYPES} />
 
         <AmountField form={form} amountRef={amountRef} />
 
@@ -98,22 +115,28 @@ export function NewTransactionForm({
 
         <div className="grid grid-cols-2 gap-3.5">
           <DateField form={form} />
-          <Select
-            label="Conta"
-            name="accountId"
-            value={values.accountId}
-            error={errors.accountId}
-            onChange={(event) => form.change('accountId', event.target.value)}
-          >
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </Select>
+          {!isTransfer && (
+            <Select
+              label="Conta"
+              name="accountId"
+              value={values.accountId}
+              error={errors.accountId}
+              onChange={(event) => form.change('accountId', event.target.value)}
+            >
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
 
-        <CategoryField form={form} categories={categories} />
+        {values.type === 'TRANSFER' ? (
+          <TransferAccountsField form={form} accounts={accounts} />
+        ) : (
+          <CategoryField form={form} type={values.type} categories={categories} />
+        )}
 
         {form.submitError && (
           <p role="alert" className="type-note text-alert">
@@ -143,7 +166,7 @@ export function NewTransactionForm({
             type="submit"
             variant="primary"
             size="lg"
-            disabled={form.pending}
+            disabled={form.pending || blocked}
             aria-keyshortcuts="Meta+Enter Control+Enter"
           >
             Salvar
@@ -181,7 +204,7 @@ function AmountField({
         )}
       >
         <span aria-hidden="true" className="type-figure text-[26px] text-muted">
-          {isIncome ? '+R$' : '−R$'}
+          {amountPrefix(values.type)}
         </span>
         <input
           ref={amountRef}
@@ -277,15 +300,73 @@ function DateField({ form }: { form: NewTransactionFormState }) {
   );
 }
 
+// "De → para" do artboard em dois campos: com N contas, os pares seriam N × (N − 1)
+function TransferAccountsField({
+  form,
+  accounts,
+}: {
+  form: NewTransactionFormState;
+  accounts: Account[];
+}) {
+  const { values, errors } = form;
+
+  if (cannotTransfer(values.type, accounts)) {
+    return (
+      <p className="type-body text-prose">
+        {NOT_ENOUGH_ACCOUNTS_MESSAGE}{' '}
+        <Link href="/contas" className="focus-ring underline">
+          Criar conta
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-3.5">
+      <Select
+        label="De"
+        name="accountId"
+        value={values.accountId}
+        error={errors.accountId}
+        onChange={(event) => form.change('accountId', event.target.value)}
+      >
+        {accounts.map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}
+          </option>
+        ))}
+      </Select>
+      <Select
+        label="Para"
+        name="toAccountId"
+        value={values.toAccountId}
+        error={errors.toAccountId}
+        onChange={(event) => form.change('toAccountId', event.target.value)}
+      >
+        <option value="" disabled>
+          Escolher
+        </option>
+        {destinationAccounts(accounts, values.accountId).map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
 function CategoryField({
   form,
+  type,
   categories,
 }: {
   form: NewTransactionFormState;
+  type: EntryType;
   categories: Category[];
 }) {
   const { values, errors } = form;
-  const options = categoryOptions(categories, values.type);
+  const options = categoryOptions(categories, type);
   const topLevelId = topLevelIdOf(categories, values.categoryId);
   const topLevel = options.find(({ category }) => category.id === topLevelId)?.category;
   const subcategories = subcategoriesOf(categories, topLevelId);
@@ -296,7 +377,7 @@ function CategoryField({
         <span className="type-label">Categoria</span>
         {options.length === 0 ? (
           <p className="type-body text-prose">
-            {NO_CATEGORY_MESSAGES[values.type]}{' '}
+            {NO_CATEGORY_MESSAGES[type]}{' '}
             <Link href="/categorias" className="focus-ring underline">
               Criar categoria
             </Link>

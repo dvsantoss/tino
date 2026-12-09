@@ -59,18 +59,14 @@ export function TransactionList({ days, openId, onOpen }: TransactionListProps) 
                   aria-current={item.id === openId || undefined}
                   className="border-b border-surface-active"
                 >
-                  {item.type === 'TRANSFER' ? (
-                    <div className={ROW_CLASSES}>{content}</div>
-                  ) : (
-                    <button
-                      type="button"
-                      data-transaction-id={item.id}
-                      onClick={() => onOpen(item.id)}
-                      className={cn(ROW_CLASSES, 'focus-ring w-full text-left')}
-                    >
-                      {content}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    data-transaction-id={item.id}
+                    onClick={() => onOpen(item.id)}
+                    className={cn(ROW_CLASSES, 'focus-ring w-full text-left')}
+                  >
+                    {content}
+                  </button>
                 </li>
               );
             })}

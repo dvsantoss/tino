@@ -20,7 +20,7 @@ import {
   NewTransactionProvider,
   useNewTransaction,
 } from '@/shared/components/layout/NewTransactionContext';
-import { account, category, transactionDetail } from '@/shared/testing/fixtures';
+import { account, category, transactionDetail, transferDetail } from '@/shared/testing/fixtures';
 
 const service = vi.hoisted(() => ({
   listTransactions: vi.fn(),
@@ -466,11 +466,34 @@ describe('TransactionsScreen', () => {
       });
     });
 
-    it('a transferência não abre o detalhe', async () => {
-      renderScreen();
-      await screen.findByText('Supermercado');
+    it('clicar numa transferência abre o detalhe pela URL', async () => {
+      const { user } = renderScreen();
 
-      expect(screen.queryByRole('button', { name: 'Para reserva de emergência' })).toBeNull();
+      await user.click(await screen.findByRole('button', { name: 'Para reserva de emergência' }));
+
+      expect(navigation.push).toHaveBeenLastCalledWith('/transacoes?transacao=reserve', {
+        scroll: false,
+      });
+    });
+
+    it('com uma transferência na URL, mostra De e Para, sem tipo nem histórico', async () => {
+      const transferId = '0192f2c0-0000-7000-8000-0000000000bb';
+      navigation.params = new URLSearchParams(`transacao=${transferId}`);
+      service.getTransaction.mockResolvedValue(transferDetail({ id: transferId }));
+      service.listTransactions.mockResolvedValue(page([{ ...RESERVE, id: transferId }, MARKET]));
+      renderScreen();
+
+      const panel = await screen.findByRole('complementary', { name: 'Detalhes da transação' });
+      expect(await within(panel).findByDisplayValue('Reserva do mês')).toBeTruthy();
+      expect(within(panel).getByLabelText<HTMLSelectElement>('De').value).toBe('checking');
+      expect(within(panel).getByLabelText<HTMLSelectElement>('Para').value).toBe('reserve');
+      expect(within(panel).getByText('⇄ R$')).toBeTruthy();
+      expect(within(panel).queryByRole('group', { name: 'Tipo' })).toBeNull();
+      expect(within(panel).queryByLabelText('Categoria')).toBeNull();
+      expect(within(panel).queryByText(/Histórico em/)).toBeNull();
+      expect(
+        rowButton('Para reserva de emergência').closest('tr')?.getAttribute('aria-current'),
+      ).toBe('true');
     });
 
     it('com a transação na URL, abre o painel ao lado e destaca a linha', async () => {

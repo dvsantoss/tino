@@ -204,7 +204,7 @@ describe('POST /transactions', () => {
     [{ amount: 1_000_000_001 }, TRANSACTION_MESSAGES.amountTooLarge],
     [{ date: '2026-02-30' }, TRANSACTION_MESSAGES.dateInvalid],
     [{ date: '21/11/2026' }, TRANSACTION_MESSAGES.dateInvalid],
-    [{ type: 'TRANSFER' }, TRANSACTION_MESSAGES.typeRequired],
+    [{ type: 'LOAN' }, TRANSACTION_MESSAGES.typeRequired],
     [{ description: 'a'.repeat(81) }, TRANSACTION_MESSAGES.descriptionTooLong],
     [{ accountId: 'abc' }, TRANSACTION_MESSAGES.accountRequired],
     [{ categoryId: undefined }, TRANSACTION_MESSAGES.categoryRequired],

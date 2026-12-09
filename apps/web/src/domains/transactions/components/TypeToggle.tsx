@@ -1,23 +1,30 @@
-import { ENTRY_TYPES, type EntryType } from '@repo/shared';
+import { ENTRY_TYPES, type TransactionType } from '@repo/shared';
 
 import { cn } from '@/shared/utils/cn';
 
-export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
+export const TYPE_LABELS: Record<TransactionType, string> = {
   EXPENSE: 'Despesa',
   INCOME: 'Receita',
+  TRANSFER: 'Transferência',
 };
 
 type TypeToggleProps = {
-  value: EntryType;
-  onChange: (type: EntryType) => void;
+  value: TransactionType;
+  onChange: (type: TransactionType) => void;
+  // O modal oferece os três; o detalhe de receita ou despesa, só os dois
+  types?: readonly TransactionType[];
   className?: string;
 };
 
-// Seletor segmentado do artboard; a Transferência entra na T18
-export function TypeToggle({ value, onChange, className }: TypeToggleProps) {
+// Seletor segmentado do artboard
+export function TypeToggle({ value, onChange, types = ENTRY_TYPES, className }: TypeToggleProps) {
   return (
-    <div role="group" aria-label="Tipo" className="grid grid-cols-2 border border-line">
-      {ENTRY_TYPES.map((type, index) => {
+    <div
+      role="group"
+      aria-label="Tipo"
+      className={cn('grid border border-line', types.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}
+    >
+      {types.map((type, index) => {
         const selected = type === value;
         return (
           <button
@@ -32,7 +39,7 @@ export function TypeToggle({ value, onChange, className }: TypeToggleProps) {
               className,
             )}
           >
-            {ENTRY_TYPE_LABELS[type]}
+            {TYPE_LABELS[type]}
           </button>
         );
       })}

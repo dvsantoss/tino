@@ -6,19 +6,30 @@ import {
 } from '@/domains/transactions/utils/statement-filters';
 import { api } from '@/shared/lib/api';
 
-export type Transaction = {
-  id: string;
-  type: EntryType;
-  // Centavos com sinal: despesa < 0, receita > 0
-  amount: number;
-  date: IsoDate;
-  description: string;
-  accountId: string;
-  categoryId: string;
-};
+// A resposta do lançamento; na transferência, a ponta de saída com o valor positivo
+export type Transaction =
+  | {
+      id: string;
+      type: EntryType;
+      // Centavos com sinal: despesa < 0, receita > 0
+      amount: number;
+      date: IsoDate;
+      description: string;
+      accountId: string;
+      categoryId: string;
+    }
+  | {
+      id: string;
+      type: 'TRANSFER';
+      amount: number;
+      date: IsoDate;
+      description: string;
+      accountId: string;
+      toAccountId: string;
+    };
 
 // Valor sempre positivo: a API aplica o sinal pelo tipo
-export type CreateTransactionPayload = {
+export type EntryPayload = {
   type: EntryType;
   amount: number;
   date: IsoDate;
@@ -26,6 +37,18 @@ export type CreateTransactionPayload = {
   accountId: string;
   categoryId: string;
 };
+
+// accountId é a origem
+export type TransferPayload = {
+  type: 'TRANSFER';
+  amount: number;
+  date: IsoDate;
+  description?: string;
+  accountId: string;
+  toAccountId: string;
+};
+
+export type CreateTransactionPayload = EntryPayload | TransferPayload;
 
 export async function createTransaction(payload: CreateTransactionPayload): Promise<Transaction> {
   const { data } = await api.post<Transaction>('/transactions', payload);
@@ -40,8 +63,9 @@ export type CategoryHistory = {
   months: { month: IsoDate; total: number }[];
 };
 
-// Só receita e despesa; a transferência não abre o detalhe
-export type TransactionDetail = {
+type DetailAccount = { id: string; name: string; archived: boolean };
+
+export type EntryDetail = {
   id: string;
   type: EntryType;
   // Centavos com sinal: despesa < 0, receita > 0
@@ -49,10 +73,24 @@ export type TransactionDetail = {
   date: IsoDate;
   description: string;
   note: string | null;
-  account: { id: string; name: string; archived: boolean };
+  account: DetailAccount;
   category: { id: string; label: string; color: string };
   categoryHistory: CategoryHistory;
 };
+
+// As duas pontas: id da saída, valor transferido positivo, sem categoria
+export type TransferDetail = {
+  id: string;
+  type: 'TRANSFER';
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  account: DetailAccount;
+  toAccount: DetailAccount;
+};
+
+export type TransactionDetail = EntryDetail | TransferDetail;
 
 // O formulário inteiro, com o valor positivo: a API aplica o sinal pelo tipo
 export type UpdateTransactionPayload = CreateTransactionPayload & { note: string | null };

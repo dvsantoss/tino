@@ -166,7 +166,7 @@ describe('/transactions/:id', () => {
       ]);
     });
 
-    it('responde 404 para transação de outro usuário, inexistente, malformada ou transferência', async () => {
+    it('responde 404 para transação de outro usuário, inexistente ou malformada', async () => {
       const others = await prisma.transaction.create({
         data: {
           userId: otherUserId,
@@ -178,9 +178,8 @@ describe('/transactions/:id', () => {
           description: 'Dela',
         },
       });
-      const [transferLeg] = await createTransfer();
 
-      for (const id of [others.id, crypto.randomUUID(), 'abc', transferLeg.id]) {
+      for (const id of [others.id, crypto.randomUUID(), 'abc']) {
         const response = await request('GET', `/transactions/${id}`);
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual(NOT_FOUND);
@@ -314,7 +313,7 @@ describe('/transactions/:id', () => {
       expect(await category.json()).toEqual({ message: TRANSACTION_MESSAGES.categoryNotFound });
     });
 
-    it('não altera transação de outro usuário nem transferência', async () => {
+    it('não altera transação de outro usuário nem transforma transferência em despesa', async () => {
       const others = await prisma.transaction.create({
         data: {
           userId: otherUserId,
@@ -328,11 +327,15 @@ describe('/transactions/:id', () => {
       });
       const [transferLeg] = await createTransfer();
 
-      for (const id of [others.id, transferLeg.id]) {
-        const response = await request('PUT', `/transactions/${id}`, body());
-        expect(response.status).toBe(404);
-        expect(await response.json()).toEqual(NOT_FOUND);
-      }
+      const response = await request('PUT', `/transactions/${others.id}`, body());
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual(NOT_FOUND);
+
+      const transfer = await request('PUT', `/transactions/${transferLeg.id}`, body());
+      expect(transfer.status).toBe(400);
+      expect(await transfer.json()).toEqual({
+        message: TRANSACTION_MESSAGES.typeChangeNotAllowed,
+      });
       expect((await prisma.transaction.findUnique({ where: { id: others.id } }))?.amount).toBe(
         -100,
       );
@@ -357,7 +360,7 @@ describe('/transactions/:id', () => {
       expect(summary).toMatchObject({ expense: 0, expenseCount: 0 });
     });
 
-    it('não exclui transação de outro usuário, inexistente nem transferência', async () => {
+    it('não exclui transação de outro usuário nem inexistente', async () => {
       const others = await prisma.transaction.create({
         data: {
           userId: otherUserId,
@@ -369,16 +372,13 @@ describe('/transactions/:id', () => {
           description: 'Dela',
         },
       });
-      const [transferLeg] = await createTransfer();
 
-      for (const id of [others.id, crypto.randomUUID(), transferLeg.id]) {
+      for (const id of [others.id, crypto.randomUUID()]) {
         const response = await request('DELETE', `/transactions/${id}`);
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual(NOT_FOUND);
       }
-      expect(
-        await prisma.transaction.count({ where: { id: { in: [others.id, transferLeg.id] } } }),
-      ).toBe(2);
+      expect(await prisma.transaction.count({ where: { id: others.id } })).toBe(1);
     });
   });
 });

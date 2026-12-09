@@ -56,33 +56,27 @@ export function TransactionTable({ days, openId, onOpen }: TransactionTableProps
               const category = categoryDisplay(item);
               const amount = amountDisplay(item);
               const isOpen = item.id === openId;
-              // A transferência ganha o detalhe na T18
-              const opens = item.type !== 'TRANSFER';
               return (
                 <tr
                   key={item.id}
                   aria-current={isOpen || undefined}
                   className={cn(
                     'border-t border-surface-active',
-                    opens && 'relative hover:bg-surface',
+                    'relative hover:bg-surface',
                     isOpen && 'bg-surface-active hover:bg-surface-active',
                   )}
                 >
                   <td className="py-3 pr-3 pl-8">
                     <div className="flex flex-col">
-                      {opens ? (
-                        // O botão cobre a linha toda: o clique em qualquer coluna abre
-                        <button
-                          type="button"
-                          data-transaction-id={item.id}
-                          onClick={() => onOpen(item.id)}
-                          className="focus-ring text-left after:absolute after:inset-0"
-                        >
-                          {item.description}
-                        </button>
-                      ) : (
-                        <span>{item.description}</span>
-                      )}
+                      {/* O botão cobre a linha toda: o clique em qualquer coluna abre */}
+                      <button
+                        type="button"
+                        data-transaction-id={item.id}
+                        onClick={() => onOpen(item.id)}
+                        className="focus-ring text-left after:absolute after:inset-0"
+                      >
+                        {item.description}
+                      </button>
                       {item.note && <span className="type-note text-muted">{item.note}</span>}
                     </div>
                   </td>
