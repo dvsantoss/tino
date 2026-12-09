@@ -1,23 +1,28 @@
 import type { Period } from '@repo/shared';
 
-import { periodLabel } from '@/domains/transactions/utils/period-label';
-import { cn } from '@/shared/utils/cn';
+import { AppliedFilterChip } from '@/domains/transactions/components/FilterChip';
+import { periodChipLabel } from '@/domains/transactions/utils/filter-labels';
+import { isSamePeriod } from '@/domains/transactions/utils/statement-filters';
 
 type PeriodChipProps = {
   period: Period;
+  currentMonth: Period;
   isDesktop: boolean;
+  onOpen: () => void;
+  onReset: () => void;
 };
 
-// Só a etiqueta: trocar de período e o "×" chegam com os filtros
-export function PeriodChip({ period, isDesktop }: PeriodChipProps) {
+// O "×" volta ao mês atual; no próprio mês atual não teria o que fazer
+export function PeriodChip({ period, currentMonth, isDesktop, onOpen, onReset }: PeriodChipProps) {
+  const isCurrent = isSamePeriod(period, currentMonth);
+
   return (
-    <span
-      className={cn(
-        'inline-flex h-9 items-center border px-3',
-        isDesktop ? 'border-line bg-surface-active' : 'border-ink bg-ink text-[13px] text-paper',
-      )}
-    >
-      {periodLabel(period, !isDesktop)}
-    </span>
+    <AppliedFilterChip
+      label={periodChipLabel(period, !isDesktop)}
+      isDesktop={isDesktop}
+      onOpen={onOpen}
+      onRemove={isCurrent ? undefined : onReset}
+      removeLabel="Voltar ao mês atual"
+    />
   );
 }

@@ -6,11 +6,15 @@ import {
   createTransactionSchema,
   listTransactionsSchema,
   periodSchema,
+  statementFiltersSchema,
+  transactionParamsSchema,
+  updateTransactionSchema,
 } from '@modules/transactions/transactions.schema.js';
 import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
 
 const ACCOUNT_ID = '0192f2c0-0000-7000-8000-000000000001';
 const CATEGORY_ID = '0192f2c0-0000-7000-8000-000000000002';
+const TO_ACCOUNT_ID = '0192f2c0-0000-7000-8000-000000000003';
 const VALID = {
   type: 'EXPENSE',
   amount: 76000,
@@ -49,13 +53,17 @@ describe('createTransactionSchema', () => {
     expect(createTransactionSchema.parse({ ...VALID, userId: 'x', note: 'y' })).toEqual(VALID);
   });
 
-  it('recusa transferência e tipo desconhecido', () => {
-    expect(errorOf(createTransactionSchema, { ...VALID, type: 'TRANSFER' })).toBe(
-      TRANSACTION_MESSAGES.typeRequired,
-    );
+  it('recusa tipo ausente ou desconhecido', () => {
     expect(errorOf(createTransactionSchema, { ...VALID, type: undefined })).toBe(
       TRANSACTION_MESSAGES.typeRequired,
     );
+    expect(errorOf(createTransactionSchema, { ...VALID, type: 'LOAN' })).toBe(
+      TRANSACTION_MESSAGES.typeRequired,
+    );
+  });
+
+  it('descarta o destino de uma receita ou despesa', () => {
+    expect(createTransactionSchema.parse({ ...VALID, toAccountId: TO_ACCOUNT_ID })).toEqual(VALID);
   });
 
   it.each([
@@ -107,6 +115,62 @@ describe('createTransactionSchema', () => {
   });
 });
 
+describe('createTransactionSchema na transferência', () => {
+  const TRANSFER = {
+    type: 'TRANSFER',
+    amount: 50000,
+    date: '2026-11-21',
+    accountId: ACCOUNT_ID,
+    toAccountId: TO_ACCOUNT_ID,
+  };
+
+  it('aceita origem e destino e descarta a categoria', () => {
+    expect(createTransactionSchema.parse({ ...TRANSFER, categoryId: CATEGORY_ID })).toEqual({
+      ...TRANSFER,
+      description: undefined,
+    });
+  });
+
+  it('recusa origem e destino ausentes ou malformados', () => {
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, accountId: undefined })).toBe(
+      TRANSACTION_MESSAGES.fromAccountRequired,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, toAccountId: 'abc' })).toBe(
+      TRANSACTION_MESSAGES.toAccountRequired,
+    );
+  });
+
+  it('recusa a mesma conta na origem e no destino, no campo do destino', () => {
+    const result = createTransactionSchema.safeParse({ ...TRANSFER, toAccountId: ACCOUNT_ID });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: ['toAccountId'], message: TRANSACTION_MESSAGES.sameAccount }),
+    ]);
+  });
+
+  it('valida valor, data e descrição como na receita e na despesa', () => {
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, amount: 0 })).toBe(
+      TRANSACTION_MESSAGES.amountRequired,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, date: '2026-02-30' })).toBe(
+      TRANSACTION_MESSAGES.dateInvalid,
+    );
+    expect(errorOf(createTransactionSchema, { ...TRANSFER, description: 'a'.repeat(81) })).toBe(
+      TRANSACTION_MESSAGES.descriptionTooLong,
+    );
+  });
+
+  it('aceita a nota na edição e ainda recusa a mesma conta', () => {
+    expect(updateTransactionSchema.parse({ ...TRANSFER, note: ' Reserva ' })).toMatchObject({
+      type: 'TRANSFER',
+      note: 'Reserva',
+    });
+    expect(errorOf(updateTransactionSchema, { ...TRANSFER, toAccountId: ACCOUNT_ID })).toBe(
+      TRANSACTION_MESSAGES.sameAccount,
+    );
+  });
+});
+
 describe('periodSchema', () => {
   it('aceita um intervalo de dias, inclusive de um dia só', () => {
     expect(periodSchema.parse({ from: '2026-12-01', to: '2026-12-31' })).toEqual({
@@ -145,6 +209,123 @@ describe('listTransactionsSchema', () => {
     );
     expect(errorOf(listTransactionsSchema, { from: PERIOD.to, to: PERIOD.from })).toBe(
       TRANSACTION_MESSAGES.periodInvalid,
+    );
+  });
+});
+
+describe('statementFiltersSchema', () => {
+  const PERIOD = { from: '2026-12-01', to: '2026-12-31' };
+  const OTHER_ID = '0192f2c0-0000-7000-8000-000000000003';
+
+  it('sem filtros, devolve só o período', () => {
+    expect(statementFiltersSchema.parse(PERIOD)).toEqual(PERIOD);
+  });
+
+  it('lê as listas separadas por vírgula, sem repetidos nem vazios', () => {
+    expect(
+      statementFiltersSchema.parse({
+        ...PERIOD,
+        accounts: `${ACCOUNT_ID}, ${OTHER_ID},${ACCOUNT_ID},`,
+        categories: CATEGORY_ID,
+        types: 'EXPENSE,TRANSFER',
+      }),
+    ).toEqual({
+      ...PERIOD,
+      accounts: [ACCOUNT_ID, OTHER_ID],
+      categories: [CATEGORY_ID],
+      types: ['EXPENSE', 'TRANSFER'],
+    });
+  });
+
+  it('trata lista e busca vazias como ausentes', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, accounts: '', q: '   ' })).toEqual(PERIOD);
+  });
+
+  it('converte a faixa de valor, aceitando só um dos limites e limites iguais', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, min: '5000', max: '20000' })).toMatchObject({
+      min: 5000,
+      max: 20000,
+    });
+    expect(statementFiltersSchema.parse({ ...PERIOD, max: '0' }).max).toBe(0);
+    expect(statementFiltersSchema.parse({ ...PERIOD, min: '100', max: '100' }).min).toBe(100);
+  });
+
+  it('apara a busca', () => {
+    expect(statementFiltersSchema.parse({ ...PERIOD, q: '  café ' }).q).toBe('café');
+  });
+
+  it.each([
+    ['conta malformada', { accounts: 'abc' }],
+    ['categoria malformada', { categories: `${CATEGORY_ID},x` }],
+    ['tipo desconhecido', { types: 'EXPENSE,LOAN' }],
+    ['lista repetida na query', { accounts: [ACCOUNT_ID, OTHER_ID] }],
+    ['valor negativo', { min: '-1' }],
+    ['valor com centavo quebrado', { max: '10.5' }],
+    ['valor que não é número', { min: 'abc' }],
+    ['busca longa demais', { q: 'a'.repeat(81) }],
+  ])('recusa %s', (_, input) => {
+    expect(errorOf(statementFiltersSchema, { ...PERIOD, ...input })).toBe(
+      TRANSACTION_MESSAGES.filtersInvalid,
+    );
+  });
+
+  it('recusa mínimo maior que o máximo', () => {
+    expect(errorOf(statementFiltersSchema, { ...PERIOD, min: '200', max: '100' })).toBe(
+      TRANSACTION_MESSAGES.amountRangeInvalid,
+    );
+  });
+
+  it('a lista soma os mesmos filtros ao offset', () => {
+    expect(listTransactionsSchema.parse({ ...PERIOD, offset: '50', types: 'INCOME' })).toEqual({
+      ...PERIOD,
+      offset: 50,
+      types: ['INCOME'],
+    });
+  });
+});
+
+describe('updateTransactionSchema', () => {
+  it('aceita os campos da criação com a nota sem espaços nas pontas', () => {
+    expect(updateTransactionSchema.parse({ ...VALID, note: '  Com a galera  ' })).toEqual({
+      ...VALID,
+      note: 'Com a galera',
+    });
+  });
+
+  it('trata nota ausente, nula, vazia ou só com espaços como sem nota', () => {
+    expect(updateTransactionSchema.parse(VALID).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: null }).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: '' }).note).toBeNull();
+    expect(updateTransactionSchema.parse({ ...VALID, note: '   ' }).note).toBeNull();
+  });
+
+  it('recusa nota com mais de 500 caracteres ou que não é texto', () => {
+    expect(updateTransactionSchema.parse({ ...VALID, note: 'a'.repeat(500) }).note).toHaveLength(
+      500,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, note: 'a'.repeat(501) })).toBe(
+      TRANSACTION_MESSAGES.noteTooLong,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, note: 12 })).toBe(
+      TRANSACTION_MESSAGES.noteTooLong,
+    );
+  });
+
+  it('valida os outros campos como a criação', () => {
+    expect(errorOf(updateTransactionSchema, { ...VALID, amount: 0 })).toBe(
+      TRANSACTION_MESSAGES.amountRequired,
+    );
+    expect(errorOf(updateTransactionSchema, { ...VALID, type: undefined })).toBe(
+      TRANSACTION_MESSAGES.typeRequired,
+    );
+  });
+});
+
+describe('transactionParamsSchema', () => {
+  it('aceita uuid e recusa id malformado como não encontrado', () => {
+    expect(transactionParamsSchema.parse({ id: ACCOUNT_ID })).toEqual({ id: ACCOUNT_ID });
+    expect(errorOf(transactionParamsSchema, { id: 'abc' })).toBe(
+      TRANSACTION_MESSAGES.transactionNotFound,
     );
   });
 });

@@ -1,11 +1,17 @@
 'use client';
 
+import { TRANSACTION_TYPES, type EntryType } from '@repo/shared';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
-import { NO_CATEGORY_MESSAGES } from '@/domains/transactions/components/NewTransactionForm';
+import {
+  cannotTransfer,
+  destinationAccounts,
+  NO_CATEGORY_MESSAGES,
+  NOT_ENOUGH_ACCOUNTS_MESSAGE,
+} from '@/domains/transactions/components/NewTransactionForm';
 import { TypeToggle } from '@/domains/transactions/components/TypeToggle';
 import type { NewTransactionFormState } from '@/domains/transactions/hooks/useNewTransactionForm';
 import { categoryLabel, categoryOptions } from '@/domains/transactions/utils/category-options';
@@ -15,18 +21,21 @@ import {
   type QuickDate,
 } from '@/domains/transactions/utils/quick-dates';
 import { BACKSPACE_KEY, KEYPAD_KEYS, pressKeyOnAmount } from '@/domains/transactions/utils/keypad';
+import { amountPrefix } from '@/domains/transactions/utils/transaction-display';
 import { DialogHeader } from '@/shared/components/DialogHeader';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/shared/components/icons';
 import { Input } from '@/shared/components/Input';
 import { cn } from '@/shared/utils/cn';
 
-type Step = 'form' | 'category' | 'account' | 'date';
+type Step = 'form' | 'category' | 'account' | 'toAccount' | 'date';
 
-const STEP_TITLES: Record<Exclude<Step, 'form'>, string> = {
-  category: 'Categoria',
-  account: 'Conta',
-  date: 'Data',
-};
+// Na transferência, a conta é a origem ("De")
+function stepTitle(step: Exclude<Step, 'form'>, isTransfer: boolean): string {
+  if (step === 'account') return isTransfer ? 'De' : 'Conta';
+  return { category: 'Categoria', toAccount: 'Para', date: 'Data' }[step];
+}
+
+const FORM_TITLES = { EXPENSE: 'Nova despesa', INCOME: 'Nova receita', TRANSFER: 'Transferência' };
 
 const QUICK_DATES: QuickDate[] = ['today', 'yesterday'];
 
@@ -38,7 +47,8 @@ type MobileNewTransactionFormProps = {
   onCancel: () => void;
 };
 
-// Tela cheia do MobileNovaTransacao.dc.html, sem a linha Parcelas; cada linha abre um passo
+// Tela cheia do MobileNovaTransacao.dc.html, sem a linha Parcelas; cada linha abre um passo.
+// Na transferência, Categoria e Conta viram De e Para
 export function MobileNewTransactionForm({
   form,
   accounts,
@@ -48,15 +58,18 @@ export function MobileNewTransactionForm({
 }: MobileNewTransactionFormProps) {
   const [step, setStep] = useState<Step>('form');
   const back = () => setStep('form');
+  const { values, errors } = form;
+  const isTransfer = values.type === 'TRANSFER';
 
   if (step !== 'form') {
     return (
       <div className="flex h-full flex-col">
-        <StepHeader title={STEP_TITLES[step]} titleId={titleId} onBack={back} />
+        <StepHeader title={stepTitle(step, isTransfer)} titleId={titleId} onBack={back} />
         <div className="flex-1 overflow-y-auto">
-          {step === 'category' && (
+          {step === 'category' && values.type !== 'TRANSFER' && (
             <CategoryStep
               form={form}
+              type={values.type}
               categories={categories}
               onPick={(id) => {
                 form.change('categoryId', id);
@@ -80,6 +93,22 @@ export function MobileNewTransactionForm({
               ))}
             </OptionList>
           )}
+          {step === 'toAccount' && (
+            <OptionList>
+              {destinationAccounts(accounts, values.accountId).map((account) => (
+                <OptionRow
+                  key={account.id}
+                  selected={account.id === values.toAccountId}
+                  onClick={() => {
+                    form.change('toAccountId', account.id);
+                    back();
+                  }}
+                >
+                  {account.name}
+                </OptionRow>
+              ))}
+            </OptionList>
+          )}
           {step === 'date' && (
             <DateStep
               form={form}
@@ -94,10 +123,11 @@ export function MobileNewTransactionForm({
     );
   }
 
-  const { values, errors } = form;
   const isIncome = values.type === 'INCOME';
+  const blocked = cannotTransfer(values.type, accounts);
   const selectedCategory = categories.find((category) => category.id === values.categoryId);
   const selectedAccount = accounts.find((account) => account.id === values.accountId);
+  const selectedDestination = accounts.find((account) => account.id === values.toAccountId);
 
   return (
     <form
@@ -109,13 +139,13 @@ export function MobileNewTransactionForm({
       className="flex h-full flex-col"
     >
       <DialogHeader
-        title={isIncome ? 'Nova receita' : 'Nova despesa'}
+        title={FORM_TITLES[values.type]}
         titleId={titleId}
         onCancel={onCancel}
         mobileAction={
           <button
             type="submit"
-            disabled={form.pending}
+            disabled={form.pending || blocked}
             className="focus-ring flex h-11 items-center px-3 font-medium disabled:text-muted"
           >
             Salvar
@@ -124,14 +154,19 @@ export function MobileNewTransactionForm({
       />
 
       <div className="px-5 pt-3">
-        <TypeToggle value={values.type} onChange={form.changeType} className="text-[13px]" />
+        <TypeToggle
+          value={values.type}
+          onChange={form.changeType}
+          types={TRANSACTION_TYPES}
+          className="text-[13px]"
+        />
       </div>
 
       <div className="flex flex-col items-center gap-1 border-b border-line px-5 pt-5.5 pb-4.5">
         <div aria-live="polite" className="flex items-baseline gap-1.5">
           <span className="sr-only">Valor</span>
           <span aria-hidden="true" className="type-figure text-[22px] text-muted">
-            {isIncome ? '+R$' : '−R$'}
+            {amountPrefix(values.type)}
           </span>
           <span
             className={cn(
@@ -156,23 +191,49 @@ export function MobileNewTransactionForm({
       </div>
 
       <div className="flex flex-col">
-        <RowButton label="Categoria" error={errors.categoryId} onClick={() => setStep('category')}>
-          {selectedCategory ? (
-            <>
-              <span
-                aria-hidden="true"
-                className="size-2 shrink-0"
-                style={{ backgroundColor: selectedCategory.color }}
-              />
-              {categoryLabel(categories, selectedCategory.id)}
-            </>
-          ) : (
-            <span className="text-muted">Escolher</span>
-          )}
-        </RowButton>
-        <RowButton label="Conta" error={errors.accountId} onClick={() => setStep('account')}>
-          {selectedAccount?.name ?? <span className="text-muted">Escolher</span>}
-        </RowButton>
+        {blocked && (
+          <p className="type-body border-b border-surface-active px-5 py-4 text-prose">
+            {NOT_ENOUGH_ACCOUNTS_MESSAGE}{' '}
+            <Link href="/contas" className="focus-ring underline">
+              Criar conta
+            </Link>
+          </p>
+        )}
+        {isTransfer && !blocked && (
+          <>
+            <RowButton label="De" error={errors.accountId} onClick={() => setStep('account')}>
+              {selectedAccount?.name ?? <span className="text-muted">Escolher</span>}
+            </RowButton>
+            <RowButton label="Para" error={errors.toAccountId} onClick={() => setStep('toAccount')}>
+              {selectedDestination?.name ?? <span className="text-muted">Escolher</span>}
+            </RowButton>
+          </>
+        )}
+        {!isTransfer && (
+          <>
+            <RowButton
+              label="Categoria"
+              error={errors.categoryId}
+              onClick={() => setStep('category')}
+            >
+              {selectedCategory ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0"
+                    style={{ backgroundColor: selectedCategory.color }}
+                  />
+                  {categoryLabel(categories, selectedCategory.id)}
+                </>
+              ) : (
+                <span className="text-muted">Escolher</span>
+              )}
+            </RowButton>
+            <RowButton label="Conta" error={errors.accountId} onClick={() => setStep('account')}>
+              {selectedAccount?.name ?? <span className="text-muted">Escolher</span>}
+            </RowButton>
+          </>
+        )}
         <RowButton label="Data" error={errors.date} onClick={() => setStep('date')}>
           {formatDateRow(values.date)}
         </RowButton>
@@ -294,19 +355,21 @@ function OptionRow({
 
 function CategoryStep({
   form,
+  type,
   categories,
   onPick,
 }: {
   form: NewTransactionFormState;
+  type: EntryType;
   categories: Category[];
   onPick: (id: string) => void;
 }) {
-  const options = categoryOptions(categories, form.values.type);
+  const options = categoryOptions(categories, type);
 
   if (options.length === 0) {
     return (
       <p className="type-body px-5 py-5 text-prose">
-        {NO_CATEGORY_MESSAGES[form.values.type]}{' '}
+        {NO_CATEGORY_MESSAGES[type]}{' '}
         <Link href="/categorias" className="focus-ring underline">
           Criar categoria
         </Link>

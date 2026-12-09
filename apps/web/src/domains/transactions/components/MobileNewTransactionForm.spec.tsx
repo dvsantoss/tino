@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NOT_ENOUGH_ACCOUNTS_MESSAGE } from '@/domains/transactions/components/NewTransactionForm';
 import { NewTransactionPanel } from '@/domains/transactions/components/NewTransactionPanel';
 import { account, category } from '@/shared/testing/fixtures';
 
@@ -22,13 +23,15 @@ const SALARY = category({ id: 'salary', name: 'Salário', type: 'INCOME' });
 // Meio-dia de 22/11 em São Paulo
 const NOW = new Date('2026-11-22T15:00:00Z');
 
-function renderPanel() {
+const RESERVE = account({ id: 'reserve', name: 'Reserva' });
+
+function renderPanel(accounts = [CHECKING, CARD]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <NewTransactionPanel
-        accounts={[CHECKING, CARD]}
+        accounts={accounts}
         categories={[LEISURE, SHOWS, SALARY]}
         initialAccountId="checking"
         titleId="title"
@@ -150,5 +153,65 @@ describe('MobileNewTransactionForm', () => {
 
     expect(screen.getByText(TRANSACTION_MESSAGES.amountRequired)).toBeDefined();
     expect(service.createTransaction).not.toHaveBeenCalled();
+  });
+
+  describe('transferência', () => {
+    it('vira "Transferência" com De e Para no lugar de Categoria e Conta, sem sinal', async () => {
+      const { user } = renderPanel([CHECKING, CARD, RESERVE]);
+
+      await user.click(screen.getByRole('button', { name: 'Transferência' }));
+
+      expect(screen.getByRole('heading', { name: 'Transferência' })).toBeDefined();
+      expect(screen.queryByRole('button', { name: /^Categoria/ })).toBeNull();
+      expect(rowValue(/^De(?!spesa)/)).toContain('Conta corrente');
+      expect(rowValue(/^Para/)).toContain('Escolher');
+      expect(screen.getByText('R$')).toBeDefined();
+    });
+
+    it('escolhe o destino numa lista sem a origem e salva', async () => {
+      const { user, onClose } = renderPanel([CHECKING, CARD, RESERVE]);
+
+      await user.click(screen.getByRole('button', { name: 'Transferência' }));
+      await pressKeys(user, ['5', '0', '0', '0', '0']);
+      await user.click(screen.getByRole('button', { name: /^Para/ }));
+
+      expect(screen.getByRole('heading', { name: 'Para' })).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Conta corrente' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Reserva' }));
+
+      expect(rowValue(/^Para/)).toContain('Reserva');
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(service.createTransaction.mock.calls[0]?.[0]).toEqual({
+        type: 'TRANSFER',
+        amount: 50000,
+        description: undefined,
+        date: '2026-11-22',
+        accountId: 'checking',
+        toAccountId: 'reserve',
+      });
+    });
+
+    it('mostra o erro do destino ao salvar sem escolher', async () => {
+      const { user } = renderPanel([CHECKING, CARD, RESERVE]);
+
+      await user.click(screen.getByRole('button', { name: 'Transferência' }));
+      await pressKeys(user, ['1', '0', '0']);
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(screen.getByText(TRANSACTION_MESSAGES.toAccountRequired)).toBeDefined();
+      expect(service.createTransaction).not.toHaveBeenCalled();
+    });
+
+    it('com uma conta ativa só, avisa e não deixa salvar', async () => {
+      const { user } = renderPanel([CHECKING]);
+
+      await user.click(screen.getByRole('button', { name: 'Transferência' }));
+
+      expect(screen.getByText(NOT_ENOUGH_ACCOUNTS_MESSAGE, { exact: false })).toBeDefined();
+      expect(screen.queryByRole('button', { name: /^De(?!spesa)/ })).toBeNull();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' }).disabled).toBe(true);
+    });
   });
 });

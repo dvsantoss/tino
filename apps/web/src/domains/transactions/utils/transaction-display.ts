@@ -1,4 +1,4 @@
-import { CATEGORY_COLORS, formatBRL } from '@repo/shared';
+import { CATEGORY_COLORS, formatBRL, type TransactionType } from '@repo/shared';
 
 import type { TransactionListItem } from '@/domains/transactions/services/transactions';
 
@@ -20,6 +20,13 @@ export function amountDisplay({ type, amount }: TransactionListItem): {
   }
   if (type === 'INCOME') return { text: formatBRL(amount, { sign: 'always' }), tone: 'positive' };
   return { text: formatBRL(amount), tone: 'neutral' };
+}
+
+// Prefixo do valor no formulário: a despesa sai, a receita entra, a transferência só move
+export function amountPrefix(type: TransactionType): string {
+  if (type === 'EXPENSE') return '−R$';
+  if (type === 'INCOME') return '+R$';
+  return 'R$';
 }
 
 export const TRANSFER_LABEL = 'Transferência';

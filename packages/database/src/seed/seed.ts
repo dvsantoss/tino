@@ -17,7 +17,8 @@ export type SeedOptions = { today?: Date };
 
 /** Apaga e recria o usuário de exemplo com 12 meses de dados. Não toca em outros usuários. */
 export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedOptions = {}) {
-  const current = parseIsoDate(appToday(today));
+  const todayIso = appToday(today);
+  const current = parseIsoDate(todayIso);
   const months = buildMonths(current);
 
   return prisma.$transaction(
@@ -110,9 +111,13 @@ export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedO
           rows.push({ ...base, accountId: accountIds[t.to], amount: t.amount });
         }
       }
-      await tx.transaction.createMany({ data: rows });
+      // O mês atual vai até o dia 22: o que cai depois de hoje fica de fora para não haver lançamento futuro
+      const lastDay = toDbDate(todayIso).getTime();
+      await tx.transaction.createMany({
+        data: rows.filter((r) => new Date(r.date).getTime() <= lastDay),
+      });
 
-      // Saldo inicial = saldo final das telas − soma das transações da conta (RN06)
+      // Saldo inicial = saldo final das telas − soma das transações planejadas da conta, cortadas ou não
       for (const [key, account] of Object.entries(ACCOUNTS) as [
         AccountKey,
         (typeof ACCOUNTS)[AccountKey],
@@ -139,7 +144,7 @@ export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedO
         })),
       });
 
-      return { userId, transactions: rows.length };
+      return { userId, transactions: await tx.transaction.count({ where: { userId } }) };
     },
     { timeout: 30_000 },
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatBRL, toCents } from './money.ts';
+import { amountSearchRange, formatBRL, toCents } from './money.ts';
 
 const NBSP = '\u00A0';
 const MINUS = '\u2212';
@@ -126,4 +126,24 @@ describe('ida e volta', () => {
       expect(toCents(formatBRL(cents, { withSymbol: false }))).toBe(cents);
     },
   );
+});
+
+describe('amountSearchRange', () => {
+  it.each([
+    ['66', 6600, 6699],
+    ['66,', 6600, 6699],
+    ['66,6', 6660, 6669],
+    ['66,60', 6660, 6660],
+    ['68.6', 6860, 6869],
+    ['1.234', 123400, 123499],
+    ['R$ 66', 6600, 6699],
+    [`${MINUS}66`, 6600, 6699],
+    ['0', 0, 99],
+  ])('%j cobre de %i a %i centavos', (text, min, max) => {
+    expect(amountSearchRange(text)).toEqual({ min, max });
+  });
+
+  it.each(['', 'mercado', '66,601', 'R$'])('%j não é valor', (text) => {
+    expect(amountSearchRange(text)).toBeNull();
+  });
 });

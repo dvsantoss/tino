@@ -1,20 +1,35 @@
-import type { EntryType, IsoDate, Period, TransactionType } from '@repo/shared';
+import type { EntryType, IsoDate, TransactionType } from '@repo/shared';
 
+import {
+  toStatementQuery,
+  type StatementFilters,
+} from '@/domains/transactions/utils/statement-filters';
 import { api } from '@/shared/lib/api';
 
-export type Transaction = {
-  id: string;
-  type: EntryType;
-  // Centavos com sinal: despesa < 0, receita > 0
-  amount: number;
-  date: IsoDate;
-  description: string;
-  accountId: string;
-  categoryId: string;
-};
+// A resposta do lançamento; na transferência, a ponta de saída com o valor positivo
+export type Transaction =
+  | {
+      id: string;
+      type: EntryType;
+      // Centavos com sinal: despesa < 0, receita > 0
+      amount: number;
+      date: IsoDate;
+      description: string;
+      accountId: string;
+      categoryId: string;
+    }
+  | {
+      id: string;
+      type: 'TRANSFER';
+      amount: number;
+      date: IsoDate;
+      description: string;
+      accountId: string;
+      toAccountId: string;
+    };
 
 // Valor sempre positivo: a API aplica o sinal pelo tipo
-export type CreateTransactionPayload = {
+export type EntryPayload = {
   type: EntryType;
   amount: number;
   date: IsoDate;
@@ -23,9 +38,78 @@ export type CreateTransactionPayload = {
   categoryId: string;
 };
 
+// accountId é a origem
+export type TransferPayload = {
+  type: 'TRANSFER';
+  amount: number;
+  date: IsoDate;
+  description?: string;
+  accountId: string;
+  toAccountId: string;
+};
+
+export type CreateTransactionPayload = EntryPayload | TransferPayload;
+
 export async function createTransaction(payload: CreateTransactionPayload): Promise<Transaction> {
   const { data } = await api.post<Transaction>('/transactions', payload);
   return data;
+}
+
+// Os 6 meses da categoria principal, do mais antigo ao mês da transação
+export type CategoryHistory = {
+  name: string;
+  color: string;
+  // month é o dia 1; total em centavos sem sinal
+  months: { month: IsoDate; total: number }[];
+};
+
+type DetailAccount = { id: string; name: string; archived: boolean };
+
+export type EntryDetail = {
+  id: string;
+  type: EntryType;
+  // Centavos com sinal: despesa < 0, receita > 0
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  account: DetailAccount;
+  category: { id: string; label: string; color: string };
+  categoryHistory: CategoryHistory;
+};
+
+// As duas pontas: id da saída, valor transferido positivo, sem categoria
+export type TransferDetail = {
+  id: string;
+  type: 'TRANSFER';
+  amount: number;
+  date: IsoDate;
+  description: string;
+  note: string | null;
+  account: DetailAccount;
+  toAccount: DetailAccount;
+};
+
+export type TransactionDetail = EntryDetail | TransferDetail;
+
+// O formulário inteiro, com o valor positivo: a API aplica o sinal pelo tipo
+export type UpdateTransactionPayload = CreateTransactionPayload & { note: string | null };
+
+export async function getTransaction(id: string): Promise<TransactionDetail> {
+  const { data } = await api.get<TransactionDetail>(`/transactions/${id}`);
+  return data;
+}
+
+export async function updateTransaction(
+  id: string,
+  payload: UpdateTransactionPayload,
+): Promise<TransactionDetail> {
+  const { data } = await api.put<TransactionDetail>(`/transactions/${id}`, payload);
+  return data;
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await api.delete(`/transactions/${id}`);
 }
 
 type AccountRef = { id: string; name: string };
@@ -59,16 +143,21 @@ export type TransactionsSummary = {
   days: { date: IsoDate; total: number | null }[];
 };
 
-export async function listTransactions(period: Period, offset: number): Promise<TransactionPage> {
+export async function listTransactions(
+  filters: StatementFilters,
+  offset: number,
+): Promise<TransactionPage> {
   const { data } = await api.get<TransactionPage>('/transactions', {
-    params: { from: period.start, to: period.end, offset },
+    params: { ...toStatementQuery(filters), offset },
   });
   return data;
 }
 
-export async function getTransactionsSummary(period: Period): Promise<TransactionsSummary> {
+export async function getTransactionsSummary(
+  filters: StatementFilters,
+): Promise<TransactionsSummary> {
   const { data } = await api.get<TransactionsSummary>('/transactions/summary', {
-    params: { from: period.start, to: period.end },
+    params: toStatementQuery(filters),
   });
   return data;
 }

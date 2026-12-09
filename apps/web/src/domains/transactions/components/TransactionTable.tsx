@@ -10,8 +10,15 @@ import {
 } from '@/domains/transactions/utils/transaction-display';
 import { cn } from '@/shared/utils/cn';
 
+type TransactionTableProps = {
+  days: StatementDay[];
+  // A transação aberta no detalhe, destacada
+  openId: string | null;
+  onOpen: (id: string) => void;
+};
+
 // Desktop: um <tbody> por dia, com o cabeçalho do dia e as linhas
-export function TransactionTable({ days }: { days: StatementDay[] }) {
+export function TransactionTable({ days, openId, onOpen }: TransactionTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-180 border-collapse">
@@ -48,11 +55,28 @@ export function TransactionTable({ days }: { days: StatementDay[] }) {
             {day.items.map((item) => {
               const category = categoryDisplay(item);
               const amount = amountDisplay(item);
+              const isOpen = item.id === openId;
               return (
-                <tr key={item.id} className="border-t border-surface-active">
+                <tr
+                  key={item.id}
+                  aria-current={isOpen || undefined}
+                  className={cn(
+                    'border-t border-surface-active',
+                    'relative hover:bg-surface',
+                    isOpen && 'bg-surface-active hover:bg-surface-active',
+                  )}
+                >
                   <td className="py-3 pr-3 pl-8">
                     <div className="flex flex-col">
-                      <span>{item.description}</span>
+                      {/* O botão cobre a linha toda: o clique em qualquer coluna abre */}
+                      <button
+                        type="button"
+                        data-transaction-id={item.id}
+                        onClick={() => onOpen(item.id)}
+                        className="focus-ring text-left after:absolute after:inset-0"
+                      >
+                        {item.description}
+                      </button>
                       {item.note && <span className="type-note text-muted">{item.note}</span>}
                     </div>
                   </td>

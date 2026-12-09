@@ -4,6 +4,8 @@ Gestão financeira minimalista, com dashboards que mostram de forma clara para o
 
 <img src="apps/web/assets/brand/coin-detailed.svg" alt="Logo do tino: moeda com a letra t" width="96">
 
+**[Ver as telas do produto →](https://claude.ai/artifact/AgXNEWuc3Qh6yU537aRQBL#page-dcb81aee8d83)** Design de referência de todos os módulos (visão geral, transações, contas, categorias e orçamentos), no desktop e no celular.
+
 > Entregas incrementais por milestone: cada funcionalidade é especificada, planejada e coberta por testes automatizados antes do merge. Acompanhe no [roadmap](#roadmap).
 
 ## Stack
@@ -113,3 +115,7 @@ feat/12-cadastro-de-contas
 | `chore` | Configuração, dependências, ajustes internos |
 
 O tipo é o mesmo usado no início da mensagem de commit (`feat: adiciona cadastro de contas`).
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).

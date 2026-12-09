@@ -50,6 +50,7 @@ Nada. Sem migration.
 | 2026-12-06 | Falha só no "Carregar mais" mostra o aviso ao lado do botão, sem trocar a tela pelo erro                                                          | As páginas já carregadas continuam válidas (`isFetchNextPageError`)                                                                             | plano (dev aprovou) |
 | 2026-12-06 | "N transações" soma receitas, despesas e transferências                                                                                           | Como no artboard: 47 = 2 + 44 + 1                                                                                                               | plano (dev aprovou) |
 | 2026-12-06 | Saídas do resumo sempre em vermelho (`alert`); Resultado em azul (`surplus`, `#2E62B0`) quando positivo, vermelho quando negativo e tinta no zero | Saídas é sempre dinheiro saindo; o Resultado é o que alterna e diz se o mês fechou "no azul" ou "no vermelho". Azul novo com 5,33:1 sobre Papel | dev                 |
+| 2026-12-08 | Revertida a decisão acima: Saídas e Resultado voltam à tinta, como no artboard, e o token `surplus` saiu do tema                                  | Vale o design original                                                                                                                          | dev                 |
 
 ## Tentado e descartado
 
@@ -103,7 +104,6 @@ Nada. Sem migration.
 - `Transacoes.dc.html` — a transferência mostra "Origem → Destino" na coluna Conta (o artboard tem uma conta só), como decidido na Dúvida 2 da spec.
 - `MobileTransacoes.dc.html` — a meta da transferência é "Transferência · Origem → Destino" (o artboard tem "Transferência · entre contas") e ganha reticências, porque as duas contas podem não caber.
 - `MobileTransacoes.dc.html` — a linha é `<li>`, não `<a>`: ainda não abre o detalhe (Dúvida 7; a T17 põe o clique).
-- Ambos — no resumo, Saídas fica sempre em vermelho e o Resultado muda de cor pelo sinal (azul positivo, vermelho negativo, tinta no zero); no artboard os dois são tinta. Pedido do dev.
 - Ambos — busca, chips de filtro, "Importar extrato", seleção e painel de detalhe ficam de fora (outras tasks); a faixa do período fica só com a etiqueta.
 
 ## Como testar
