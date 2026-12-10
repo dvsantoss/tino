@@ -2,16 +2,14 @@
 
 import type { ReactNode } from 'react';
 
-import { NavRail } from '@/shared/components/layout/NavRail';
+import { NavRail, type ShellUser } from '@/shared/components/layout/NavRail';
 import { TabBar } from '@/shared/components/layout/TabBar';
 import type { SignOutProps } from '@/shared/components/layout/UserMenu';
-import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 
-// O sair vem por prop: quem liga ao domínio de auth é a camada app
-export function AppShell({ children, ...signOut }: SignOutProps & { children: ReactNode }) {
-  // Sem dado (carregando ou erro), o rail fica sem avatar
-  const { data: user } = useCurrentUser();
+type AppShellProps = SignOutProps & { user: ShellUser; children: ReactNode };
 
+// Usuário e sair vêm por prop: quem liga ao domínio de auth é o SignedInShell
+export function AppShell({ user, children, ...signOut }: AppShellProps) {
   return (
     <div className="flex min-h-dvh">
       <a

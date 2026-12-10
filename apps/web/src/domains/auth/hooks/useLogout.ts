@@ -1,14 +1,12 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 import { logout } from '@/domains/auth/services/auth';
+import { LOGIN_PATH } from '@/shared/lib/return-to';
 
 export function useLogout() {
-  const queryClient = useQueryClient();
-  const router = useRouter();
   // O isPending só muda no próximo render: a ref barra o segundo clique no mesmo instante
   const isRunning = useRef(false);
 
@@ -17,9 +15,9 @@ export function useLogout() {
     mutationFn: () => logout().catch(() => undefined),
     onSettled: () => {
       isRunning.current = false;
-      // Não deixa dados do usuário anterior em cache
-      queryClient.clear();
-      router.replace('/entrar');
+      // Navegação completa: descarta o cache do usuário. Limpar o cache com a moldura
+      // montada a faria buscar a sessão de novo e levar um 401
+      window.location.replace(LOGIN_PATH);
     },
   });
 

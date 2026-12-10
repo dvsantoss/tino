@@ -7,7 +7,7 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LOGIN_ERROR, LoginForm } from '@/domains/auth/components/LoginForm';
-import { CURRENT_USER_QUERY_KEY } from '@/shared/hooks/useCurrentUser';
+import { SESSION_QUERY_KEY } from '@/domains/auth/hooks/useSession';
 
 const service = vi.hoisted(() => ({ login: vi.fn() }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -24,13 +24,12 @@ function apiError(status: number): AxiosError {
 
 function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   render(
     <QueryClientProvider client={queryClient}>
       <LoginForm />
     </QueryClientProvider>,
   );
-  return { invalidate, user: userEvent.setup() };
+  return { queryClient, user: userEvent.setup() };
 }
 
 const emailInput = () => screen.getByLabelText('E-mail');
@@ -75,7 +74,7 @@ describe('LoginForm', () => {
   });
 
   it('entra com o e-mail normalizado, atualiza o usuário atual e vai para a Visão geral', async () => {
-    const { invalidate, user } = renderForm();
+    const { queryClient, user } = renderForm();
 
     await fill(user);
     await user.click(submitButton());
@@ -85,7 +84,29 @@ describe('LoginForm', () => {
       email: 'ana@exemplo.com',
       password: 'Senha@123',
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: CURRENT_USER_QUERY_KEY });
+    expect(queryClient.getQueryData(SESSION_QUERY_KEY)).toEqual(USER);
+  });
+
+  it('volta para a página que a pessoa tentou abrir', async () => {
+    window.history.replaceState(null, '', '/entrar?returnTo=%2Ftransacoes%3Fde%3D2026-11-01');
+    const { user } = renderForm();
+
+    await fill(user);
+    await user.click(submitButton());
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/transacoes?de=2026-11-01'));
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('ignora um returnTo para fora do app', async () => {
+    window.history.replaceState(null, '', '/entrar?returnTo=https://evil.com');
+    const { user } = renderForm();
+
+    await fill(user);
+    await user.click(submitButton());
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
+    window.history.replaceState(null, '', '/');
   });
 
   it('mostra as mensagens dos campos vazios sem chamar a API e foca o primeiro', async () => {

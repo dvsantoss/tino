@@ -54,10 +54,10 @@ describe('NavRail', () => {
   });
 
   it('mostra a inicial maiúscula do usuário no botão do menu da conta', () => {
-    const html = render('/', { name: 'davi', email: 'davi@tino.local' });
+    const html = render('/', { name: 'ana', email: 'ana@exemplo.com' });
 
     expect(html).toMatch(
-      /<button [^>]*aria-label="Conta: davi"[^>]*><span aria-hidden="true">D<\/span>/,
+      /<button [^>]*aria-label="Conta: ana"[^>]*><span aria-hidden="true">A<\/span>/,
     );
   });
 });

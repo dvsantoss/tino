@@ -3,8 +3,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
+import { SESSION_QUERY_KEY } from '@/domains/auth/hooks/useSession';
 import { register } from '@/domains/auth/services/auth';
-import { CURRENT_USER_QUERY_KEY } from '@/shared/hooks/useCurrentUser';
 
 // Conta criada: a sessão já está no cookie, então leva à Visão geral
 export function useRegister() {
@@ -13,8 +13,8 @@ export function useRegister() {
 
   return useMutation({
     mutationFn: register,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+    onSuccess: (user) => {
+      queryClient.setQueryData(SESSION_QUERY_KEY, user);
       router.replace('/');
     },
   });

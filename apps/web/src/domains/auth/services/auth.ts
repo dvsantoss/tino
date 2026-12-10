@@ -32,3 +32,9 @@ export async function login(payload: LoginPayload): Promise<AuthUser> {
 export async function logout(): Promise<void> {
   await api.post('/auth/logout');
 }
+
+// Quem está logado, conferido pela API a partir do cookie
+export async function getSession(): Promise<AuthUser> {
+  const { data } = await api.get<{ user: AuthUser }>('/auth/me');
+  return data.user;
+}
