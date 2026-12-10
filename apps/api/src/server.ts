@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { accountsRouter } from '@modules/accounts/accounts.routes.js';
+import { authRouter } from '@modules/auth/auth.routes.js';
 import { categoriesRouter } from '@modules/categories/categories.routes.js';
 import { healthRouter } from '@modules/health/health.routes.js';
 import { transactionsRouter } from '@modules/transactions/transactions.routes.js';
@@ -21,6 +22,9 @@ export function createServer({ devUserEmail = env.DEV_USER_EMAIL }: ServerOption
 
   // Antes do usuário atual: responde mesmo sem banco ou sem seed
   app.use(healthRouter);
+
+  // Rotas públicas: o cadastro não depende do usuário de desenvolvimento
+  app.use(authRouter);
 
   app.use(currentUser(devUserEmail));
   app.use(usersRouter);

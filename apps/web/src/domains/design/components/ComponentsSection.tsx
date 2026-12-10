@@ -7,7 +7,9 @@ import { Button } from '@/shared/components/Button';
 import { CoinIcon } from '@/shared/components/CoinIcon';
 import { Input } from '@/shared/components/Input';
 import { Label } from '@/shared/components/Label';
+import { BrandMark } from '@/shared/components/layout/BrandMark';
 import { Money } from '@/shared/components/Money';
+import { PasswordInput } from '@/shared/components/PasswordInput';
 import { Select } from '@/shared/components/Select';
 
 const plusIcon = (
@@ -64,6 +66,9 @@ export function ComponentsSection() {
               Salvar
             </Button>
             <Button size="lg">Cancelar</Button>
+            <Button variant="primary" size="xl">
+              Criar conta
+            </Button>
             <Button variant="primary" disabled>
               Primário desabilitado
             </Button>
@@ -90,6 +95,20 @@ export function ComponentsSection() {
             <Select label="Categoria" disabled defaultValue="lazer">
               <option value="lazer">Lazer</option>
             </Select>
+          </div>
+        </Group>
+
+        <Group title='Telas de entrada (fieldSize="lg", PasswordInput, BrandMark lg)'>
+          <div className="flex max-w-[420px] flex-col gap-4">
+            <BrandMark size="lg" />
+            <Input label="E-mail" type="email" placeholder="voce@email.com" fieldSize="lg" />
+            <PasswordInput
+              label="Senha"
+              placeholder="••••••••"
+              fieldSize="lg"
+              hint="De 8 a 64 caracteres, com letra maiúscula, minúscula, número e caractere especial."
+            />
+            <PasswordInput label="Senha" fieldSize="lg" error="Informe a senha." />
           </div>
         </Group>
 

@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 export type ButtonVariant = 'primary' | 'secondary';
-export type ButtonSize = 'md' | 'lg';
+export type ButtonSize = 'md' | 'lg' | 'xl';
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -19,6 +19,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'h-9',
   lg: 'h-10.5',
+  // Ação principal das telas de entrada (cadastro e login)
+  xl: 'h-12 text-[15px]',
 };
 
 // Desabilitado é igual nas duas variantes: texto Cinza sobre Tinta ficaria ilegível

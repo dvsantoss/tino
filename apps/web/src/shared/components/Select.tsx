@@ -8,10 +8,10 @@ export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 };
 
 export function Select({ id, label, error, className, children, ...props }: SelectProps) {
-  const { fieldId, errorId } = useFieldIds(id);
+  const { fieldId, errorId, hintId } = useFieldIds(id);
 
   return (
-    <Field fieldId={fieldId} errorId={errorId} label={label} error={error}>
+    <Field fieldId={fieldId} errorId={errorId} hintId={hintId} label={label} error={error}>
       <select
         id={fieldId}
         className={controlClassName(error, className)}
