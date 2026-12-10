@@ -1,0 +1,161 @@
+import { today } from '@repo/shared';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { prisma } from '@shared/database/prisma.js';
+import { sessionCookie } from '@shared/testing/session.js';
+import { startTestServer, type TestServer } from '@shared/testing/test-server.js';
+
+type Owner = { userId: string; accountId: string; categoryId: string; transactionId: string };
+
+const emails = [
+  `iso-ana-${crypto.randomUUID()}@test.local`,
+  `iso-bia-${crypto.randomUUID()}@test.local`,
+];
+
+async function createOwner(email: string): Promise<Owner> {
+  const { id: userId } = await prisma.user.create({
+    data: { name: 'Dona', email, passwordHash: 'x' },
+  });
+  const { id: accountId } = await prisma.account.create({
+    data: { userId, name: 'Conta', type: 'CHECKING' },
+  });
+  const { id: categoryId } = await prisma.category.create({
+    data: { userId, name: 'Mercado', type: 'EXPENSE', color: '#000000' },
+  });
+  const { id: transactionId } = await prisma.transaction.create({
+    data: {
+      userId,
+      accountId,
+      categoryId,
+      type: 'EXPENSE',
+      amount: -1000,
+      date: new Date(`${today()}T00:00:00.000Z`),
+      description: 'Feira',
+    },
+  });
+  return { userId, accountId, categoryId, transactionId };
+}
+
+// Um servidor só: quem responde é decidido pela sessão de cada requisição
+describe('isolamento entre usuários', () => {
+  let server: TestServer;
+  let ana: Owner;
+  let bia: Owner;
+
+  beforeAll(async () => {
+    server = await startTestServer();
+  });
+
+  beforeEach(async () => {
+    ana = await createOwner(emails[0]!);
+    bia = await createOwner(emails[1]!);
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email: { in: emails } } });
+  });
+
+  afterAll(async () => {
+    await server.close();
+    await prisma.$disconnect();
+  });
+
+  function as(owner: Owner, method: string, path: string, body?: unknown) {
+    return fetch(`${server.baseUrl}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', cookie: sessionCookie(owner.userId) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  async function idsOf(response: Response, list: (json: never) => { id: string }[]) {
+    expect(response.status).toBe(200);
+    return list((await response.json()) as never).map((item) => item.id);
+  }
+
+  it('cada um lista só as próprias contas, categorias e transações', async () => {
+    const period = `from=${today()}&to=${today()}`;
+
+    for (const [me, other] of [
+      [ana, bia],
+      [bia, ana],
+    ] as const) {
+      const accounts = await idsOf(
+        await as(me, 'GET', '/accounts'),
+        (json: { id: string }[]) => json,
+      );
+      const categories = await idsOf(
+        await as(me, 'GET', '/categories'),
+        (json: { id: string }[]) => json,
+      );
+      const response = await as(me, 'GET', `/transactions?${period}`);
+      const transactions = JSON.stringify(await response.json());
+
+      expect(accounts).toContain(me.accountId);
+      expect(accounts).not.toContain(other.accountId);
+      expect(categories).toContain(me.categoryId);
+      expect(categories).not.toContain(other.categoryId);
+      expect(transactions).toContain(me.transactionId);
+      expect(transactions).not.toContain(other.transactionId);
+    }
+  });
+
+  it('responde 404 ao ler, editar ou excluir pelo id do outro, sem alterar nada', async () => {
+    const attempts: [string, string, unknown?][] = [
+      ['PATCH', `/accounts/${bia.accountId}`, { name: 'Invadida' }],
+      ['DELETE', `/accounts/${bia.accountId}`],
+      ['PATCH', `/categories/${bia.categoryId}`, { name: 'Invadida' }],
+      ['DELETE', `/categories/${bia.categoryId}`],
+      ['GET', `/transactions/${bia.transactionId}`],
+      [
+        'PUT',
+        `/transactions/${bia.transactionId}`,
+        {
+          type: 'EXPENSE',
+          amount: 1,
+          date: today(),
+          description: 'Invadida',
+          accountId: bia.accountId,
+          categoryId: bia.categoryId,
+        },
+      ],
+      ['DELETE', `/transactions/${bia.transactionId}`],
+    ];
+
+    for (const [method, path, body] of attempts) {
+      const response = await as(ana, method, path, body);
+      expect(response.status, `${method} ${path}`).toBe(404);
+    }
+
+    expect(await prisma.account.findUnique({ where: { id: bia.accountId } })).toMatchObject({
+      name: 'Conta',
+    });
+    expect(await prisma.category.findUnique({ where: { id: bia.categoryId } })).toMatchObject({
+      name: 'Mercado',
+    });
+    expect(await prisma.transaction.findUnique({ where: { id: bia.transactionId } })).toMatchObject(
+      {
+        description: 'Feira',
+      },
+    );
+  });
+
+  it('responde 404 ao usar no corpo a conta ou a categoria do outro', async () => {
+    const body = { type: 'EXPENSE', amount: 1, date: today(), description: 'Teste' };
+
+    const otherAccount = await as(ana, 'POST', '/transactions', {
+      ...body,
+      accountId: bia.accountId,
+      categoryId: ana.categoryId,
+    });
+    const otherCategory = await as(ana, 'POST', '/transactions', {
+      ...body,
+      accountId: ana.accountId,
+      categoryId: bia.categoryId,
+    });
+
+    expect(otherAccount.status).toBe(404);
+    expect(otherCategory.status).toBe(404);
+    expect(await prisma.transaction.count({ where: { userId: ana.userId } })).toBe(1);
+  });
+});

@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { prisma } from '@shared/database/prisma.js';
 import { PAGINATION_MESSAGES } from '@shared/pagination/pagination.js';
+import { sessionCookie } from '@shared/testing/session.js';
 import { startTestServer, type TestServer } from '@shared/testing/test-server.js';
 
 const email = `statement-${crypto.randomUUID()}@test.local`;
@@ -45,12 +46,12 @@ describe('GET /transactions e /transactions/summary', () => {
   let clock: number;
 
   beforeAll(async () => {
-    server = await startTestServer({ devUserEmail: email });
+    server = await startTestServer();
   });
 
   beforeEach(async () => {
     clock = Date.UTC(2026, 10, 1);
-    userId = (await prisma.user.create({ data: { name: 'Davi', email, passwordHash: 'x' } })).id;
+    userId = (await prisma.user.create({ data: { name: 'Ana', email, passwordHash: 'x' } })).id;
     otherUserId = (
       await prisma.user.create({ data: { name: 'Outra', email: otherEmail, passwordHash: 'x' } })
     ).id;
@@ -70,7 +71,9 @@ describe('GET /transactions e /transactions/summary', () => {
   });
 
   async function get<T>(path: string): Promise<{ status: number; body: T }> {
-    const response = await fetch(`${server.baseUrl}${path}`);
+    const response = await fetch(`${server.baseUrl}${path}`, {
+      headers: { cookie: sessionCookie(userId) },
+    });
     return { status: response.status, body: (await response.json()) as T };
   }
 

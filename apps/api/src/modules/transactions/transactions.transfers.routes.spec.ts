@@ -2,6 +2,7 @@ import { CATEGORY_COLORS, monthPeriod, today, TRANSACTION_MESSAGES } from '@repo
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@shared/database/prisma.js';
+import { sessionCookie } from '@shared/testing/session.js';
 import { startTestServer, type TestServer } from '@shared/testing/test-server.js';
 
 const email = `transactions-transfers-${crypto.randomUUID()}@test.local`;
@@ -34,11 +35,11 @@ describe('transferências em /transactions', () => {
   let marketId: string;
 
   beforeAll(async () => {
-    server = await startTestServer({ devUserEmail: email });
+    server = await startTestServer();
   });
 
   beforeEach(async () => {
-    userId = (await prisma.user.create({ data: { name: 'Davi', email, passwordHash: 'x' } })).id;
+    userId = (await prisma.user.create({ data: { name: 'Ana', email, passwordHash: 'x' } })).id;
     otherUserId = (
       await prisma.user.create({ data: { name: 'Outra', email: otherEmail, passwordHash: 'x' } })
     ).id;
@@ -66,7 +67,7 @@ describe('transferências em /transactions', () => {
   function request(method: string, path: string, body?: unknown) {
     return fetch(`${server.baseUrl}${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', cookie: sessionCookie(userId) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
@@ -432,24 +433,19 @@ describe('transferências em /transactions', () => {
     it('não lê, não edita nem exclui a transferência de outro usuário', async () => {
       const { id } = await createTransfer();
       const transferId = await transferIdOf(id);
-      const otherServer = await startTestServer({ devUserEmail: otherEmail });
-
-      try {
-        for (const [method, body] of [
-          ['GET', undefined],
-          ['PUT', transferBody({ accountId: otherAccountId })],
-          ['DELETE', undefined],
-        ] as const) {
-          const response = await fetch(`${otherServer.baseUrl}/transactions/${id}`, {
-            method,
-            headers: { 'content-type': 'application/json' },
-            body: body === undefined ? undefined : JSON.stringify(body),
-          });
-          expect(response.status).toBe(404);
-          expect(await response.json()).toEqual(NOT_FOUND);
-        }
-      } finally {
-        await otherServer.close();
+      for (const [method, body] of [
+        ['GET', undefined],
+        ['PUT', transferBody({ accountId: otherAccountId })],
+        ['DELETE', undefined],
+      ] as const) {
+        // Mesmo servidor, sessão do outro usuário
+        const response = await fetch(`${server.baseUrl}/transactions/${id}`, {
+          method,
+          headers: { 'content-type': 'application/json', cookie: sessionCookie(otherUserId) },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual(NOT_FOUND);
       }
 
       expect(await legsOf(transferId)).toHaveLength(2);

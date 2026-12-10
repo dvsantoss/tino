@@ -2,6 +2,7 @@ import { addDays, CATEGORY_COLORS, TRANSACTION_MESSAGES, today } from '@repo/sha
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@shared/database/prisma.js';
+import { sessionCookie } from '@shared/testing/session.js';
 import { startTestServer, type TestServer } from '@shared/testing/test-server.js';
 
 const email = `transactions-${crypto.randomUUID()}@test.local`;
@@ -26,11 +27,11 @@ describe('POST /transactions', () => {
   let incomeCategoryId: string;
 
   beforeAll(async () => {
-    server = await startTestServer({ devUserEmail: email });
+    server = await startTestServer();
   });
 
   beforeEach(async () => {
-    userId = (await prisma.user.create({ data: { name: 'Davi', email, passwordHash: 'x' } })).id;
+    userId = (await prisma.user.create({ data: { name: 'Ana', email, passwordHash: 'x' } })).id;
     otherUserId = (
       await prisma.user.create({ data: { name: 'Outra', email: otherEmail, passwordHash: 'x' } })
     ).id;
@@ -51,7 +52,7 @@ describe('POST /transactions', () => {
   function request(method: string, path: string, body?: unknown) {
     return fetch(`${server.baseUrl}${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', cookie: sessionCookie(userId) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }

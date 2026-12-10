@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 
 import { SESSION_COOKIE, sessionCookieOptions } from '@modules/auth/auth.cookie.js';
 import type { LoginInput, RegisterInput } from '@modules/auth/auth.schema.js';
-import { login, logout, register } from '@modules/auth/auth.service.js';
+import { getSessionUser, login, logout, register } from '@modules/auth/auth.service.js';
 
 // O token vai só no cookie HttpOnly, nunca no corpo da resposta
 export async function postRegister(req: Request, res: Response) {
@@ -23,4 +23,8 @@ export async function postLogin(req: Request, res: Response) {
 export async function postLogout(req: Request, res: Response) {
   await logout(req.session, req.ip ?? 'unknown');
   res.status(204).end();
+}
+
+export async function getMe(req: Request, res: Response) {
+  res.status(200).json({ user: await getSessionUser(req.userId) });
 }

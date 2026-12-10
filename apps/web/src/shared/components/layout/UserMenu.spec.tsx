@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { UserMenu } from '@/shared/components/layout/UserMenu';
 
-const USER = { name: 'davi', email: 'davi@tino.local' };
+const USER = { name: 'ana', email: 'ana@exemplo.com' };
 
 function renderMenu(isSigningOut = false) {
   const onSignOut = vi.fn();
@@ -17,17 +17,17 @@ describe('UserMenu', () => {
   it('abre o painel pelo avatar, com nome acessível e a inicial', () => {
     renderMenu();
 
-    const trigger = screen.getByRole('button', { name: 'Conta: davi' });
+    const trigger = screen.getByRole('button', { name: 'Conta: ana' });
     const panel = document.getElementById(trigger.getAttribute('popovertarget') ?? '');
-    expect(trigger.textContent).toBe('D');
+    expect(trigger.textContent).toBe('A');
     expect(panel?.getAttribute('popover')).toBe('auto');
   });
 
   it('mostra nome, e-mail e o "Sair" no painel', () => {
     renderMenu();
 
-    expect(screen.getByText('davi', { selector: 'span.truncate' })).toBeTruthy();
-    expect(screen.getByText('davi@tino.local')).toBeTruthy();
+    expect(screen.getByText('ana', { selector: 'span.truncate' })).toBeTruthy();
+    expect(screen.getByText('ana@exemplo.com')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sair', hidden: true })).toBeTruthy();
   });
 

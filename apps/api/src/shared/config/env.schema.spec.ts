@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { PRODUCTION_DEV_USER_MESSAGE, envSchema } from '@shared/config/env.schema.js';
+import { envSchema } from '@shared/config/env.schema.js';
 
 const VALID = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/tino',
-  DEV_USER_EMAIL: 'davi@tino.local',
+  WEB_URL: 'http://localhost:3000',
   JWT_SECRET: 'a'.repeat(32),
   SESSION_TTL_SECONDS: '28800',
 };
@@ -30,25 +30,26 @@ describe('envSchema', () => {
     const result = envSchema.safeParse(VALID);
 
     expect(result.success).toBe(true);
-    expect(result.data).toMatchObject({ DEV_USER_EMAIL: 'davi@tino.local', PORT: 3333 });
+    expect(result.data).toMatchObject({ WEB_URL: 'http://localhost:3000', PORT: 3333 });
   });
 
   it('usa development quando NODE_ENV não está definido', () => {
     expect(envSchema.safeParse(without('NODE_ENV')).data?.NODE_ENV).toBe('development');
   });
 
-  it('recusa DEV_USER_EMAIL ausente', () => {
-    expect(fieldErrors(without('DEV_USER_EMAIL')).DEV_USER_EMAIL).toHaveLength(1);
+  it('recusa WEB_URL ausente ou que não é URL', () => {
+    expect(fieldErrors(without('WEB_URL')).WEB_URL).toHaveLength(1);
+    expect(fieldErrors({ ...VALID, WEB_URL: 'localhost:3000' }).WEB_URL).toHaveLength(1);
   });
 
-  it('recusa DEV_USER_EMAIL que não é e-mail', () => {
-    expect(fieldErrors({ ...VALID, DEV_USER_EMAIL: 'davi' }).DEV_USER_EMAIL).toHaveLength(1);
+  it('guarda só a origem do WEB_URL, sem barra nem caminho', () => {
+    expect(envSchema.parse({ ...VALID, WEB_URL: 'https://tino.app/entrar' }).WEB_URL).toBe(
+      'https://tino.app',
+    );
   });
 
-  it('recusa subir em produção com o usuário de desenvolvimento', () => {
-    expect(fieldErrors({ ...VALID, NODE_ENV: 'production' }).NODE_ENV).toEqual([
-      PRODUCTION_DEV_USER_MESSAGE,
-    ]);
+  it('sobe em produção: o usuário de desenvolvimento não existe mais', () => {
+    expect(envSchema.safeParse({ ...VALID, NODE_ENV: 'production' }).success).toBe(true);
   });
 
   it('converte SESSION_TTL_SECONDS para número', () => {

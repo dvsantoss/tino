@@ -12,16 +12,28 @@ import {
   createAccountSchema,
   updateAccountSchema,
 } from '@modules/accounts/accounts.schema.js';
+import { authenticate } from '@shared/middlewares/authenticate.js';
 import { validate } from '@shared/middlewares/validate.js';
 
 export const accountsRouter = Router();
 
-accountsRouter.get('/accounts', getAccounts);
-accountsRouter.get('/accounts/net-worth-history', getAccountsNetWorthHistory);
-accountsRouter.post('/accounts', validate({ body: createAccountSchema }), postAccount);
+accountsRouter.get('/accounts', authenticate, getAccounts);
+accountsRouter.get('/accounts/net-worth-history', authenticate, getAccountsNetWorthHistory);
+accountsRouter.post(
+  '/accounts',
+  authenticate,
+  validate({ body: createAccountSchema }),
+  postAccount,
+);
 accountsRouter.patch(
   '/accounts/:id',
+  authenticate,
   validate({ params: accountParamsSchema, body: updateAccountSchema }),
   patchAccount,
 );
-accountsRouter.delete('/accounts/:id', validate({ params: accountParamsSchema }), removeAccount);
+accountsRouter.delete(
+  '/accounts/:id',
+  authenticate,
+  validate({ params: accountParamsSchema }),
+  removeAccount,
+);

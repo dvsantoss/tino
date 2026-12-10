@@ -61,8 +61,17 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 ## Dados
 
 - `services/` chama a API pelo `shared/lib/api.ts`; `hooks/` envolve os services com TanStack Query. Componentes não chamam o axios direto.
-- O `api.ts` usa `baseURL: '/api'`: o `rewrites` do `next.config.ts` repassa para a API (`API_URL`), então o navegador só fala com o web e não há CORS. Caminhos nos services são os da API (`api.get('/me')`).
-- O `QueryProvider` fica no layout raiz. O usuário atual vem de `useCurrentUser()` (`shared/hooks`); componente que usa hook de dados é cliente (`'use client'`) e, nos testes, o hook é trocado por `vi.mock`.
+- O `api.ts` usa `baseURL: '/api'`: o `rewrites` do `next.config.ts` repassa para a API (`API_URL`), então o navegador só fala com o web e não há CORS. Caminhos nos services são os da API (`api.get('/auth/me')`).
+- O `QueryProvider` fica no layout raiz. O usuário logado vem de `useSession()` (`domains/auth/hooks`, `GET /auth/me`); a moldura (`shared`) o recebe por prop do `SignedInShell`, porque `shared` não importa de domínio. Componente que usa hook de dados é cliente (`'use client'`) e, nos testes, o hook ou o service é trocado por `vi.mock`.
+
+## Sessão
+
+- A sessão é o cookie `HttpOnly` `session`, gravado e apagado só pela API; o JavaScript da página nunca vê o token. Não há token em `sessionStorage` nem header `Authorization`.
+- **Três camadas barram quem não tem sessão**: o `src/proxy.ts` (servidor do Next) redireciona para `/entrar?returnTo=…` quem abre tela interna **sem o cookie**, antes de renderizar; ele só confere se o cookie existe, quem valida é a API. O `SignedInShell` não monta a moldura enquanto o `useSession` não tem o usuário. E o interceptor do `api.ts` leva ao login, uma vez só e com navegação completa, em qualquer 401 fora de `/auth/login`, `/auth/logout` e das telas de entrada.
+- Tela nova dentro de `(app)` já nasce protegida pelo `matcher` do proxy; arquivo público novo (ícone, manifest) precisa entrar na exclusão do `matcher`.
+- **Retorno depois do login** passa sempre por `sanitizeReturnTo` (`shared/lib/return-to.ts`), contra _open redirect_: só caminho interno, nunca `//`, `\`, URL absoluta ou as próprias telas de entrada. Monte a URL do login com `buildLoginUrl` e leia o retorno com `consumeReturnTo(new URLSearchParams(window.location.search))`, sem `useSearchParams`, para as telas de entrada continuarem estáticas.
+- Quem já está logado sai das telas de entrada pelo `GuestGuard` (navegador), nunca pelo proxy: o proxy não sabe se o cookie é válido, e um cookie morto criaria um laço.
+- O logout navega com `window.location.replace('/entrar')`: o recarregamento descarta o cache. Limpar o cache com a moldura montada faria o `useSession` buscar de novo e levar um 401.
 - **Recurso por id que a API responde 404** (inexistente ou de outro usuário) mostra a tela 404: chame `notFoundOn404(error)` (`shared/lib/not-found.ts`) no corpo do componente, logo após o hook, nunca num `useEffect` ou `try/catch`. Outros erros seguem para o estado de erro da tela. O `QueryClient` (`createQueryClient`) não tenta de novo em 404.
 - Toda mutação invalida as queries que ela afeta (criar uma transação muda saldo, orçamento e dashboard).
 - **Filtro de tela fica na URL**, não em `useState`: a tela lê com `useSearchParams` e um parser puro que ignora parâmetro a parâmetro o que for inválido, e muda navegando. Os nomes são em pt-BR (`?busca=&conta=`), como a rota, e o padrão não aparece (URL limpa). Mudança que o usuário quer desfazer pelo voltar usa `router.push`; digitação usa `router.replace` depois de uma espera (`useDebouncedValue`). Os filtros entram na chave da consulta, com `placeholderData: keepPreviousData` para a tela não piscar. Modelo: `useStatementFilters` e `utils/statement-filters.ts` de transações.

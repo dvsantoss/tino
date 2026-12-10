@@ -11,7 +11,7 @@ import {
   REGISTER_ERROR,
   RegisterForm,
 } from '@/domains/auth/components/RegisterForm';
-import { CURRENT_USER_QUERY_KEY } from '@/shared/hooks/useCurrentUser';
+import { SESSION_QUERY_KEY } from '@/domains/auth/hooks/useSession';
 
 const service = vi.hoisted(() => ({ register: vi.fn() }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -28,13 +28,12 @@ function apiError(status: number): AxiosError {
 
 function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   render(
     <QueryClientProvider client={queryClient}>
       <RegisterForm />
     </QueryClientProvider>,
   );
-  return { invalidate, user: userEvent.setup() };
+  return { queryClient, user: userEvent.setup() };
 }
 
 const nameInput = () => screen.getByLabelText('Nome');
@@ -79,7 +78,7 @@ describe('RegisterForm', () => {
   });
 
   it('cria a conta com o e-mail normalizado, atualiza o usuário atual e vai para a Visão geral', async () => {
-    const { invalidate, user } = renderForm();
+    const { queryClient, user } = renderForm();
 
     await fill(user);
     await user.click(submitButton());
@@ -90,7 +89,7 @@ describe('RegisterForm', () => {
       email: 'ana@exemplo.com',
       password: 'Senha@123',
     });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: CURRENT_USER_QUERY_KEY });
+    expect(queryClient.getQueryData(SESSION_QUERY_KEY)).toEqual(USER);
   });
 
   it('mostra as mensagens dos campos vazios sem chamar a API e foca o primeiro', async () => {
