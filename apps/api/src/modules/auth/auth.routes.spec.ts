@@ -27,8 +27,7 @@ describe('POST /auth/register', () => {
   let server: TestServer;
 
   beforeAll(async () => {
-    // Usuário de desenvolvimento que não existe: o cadastro não pode depender dele
-    server = await startTestServer({ devUserEmail: `ninguem-${crypto.randomUUID()}@test.local` });
+    server = await startTestServer();
   });
 
   afterEach(async () => {
@@ -161,8 +160,7 @@ describe('POST /auth/login e POST /auth/logout', () => {
   let server: TestServer;
 
   beforeAll(async () => {
-    // Usuário de desenvolvimento que não existe: login e logout não podem depender dele
-    server = await startTestServer({ devUserEmail: `ninguem-${crypto.randomUUID()}@test.local` });
+    server = await startTestServer();
   });
 
   afterEach(async () => {
@@ -287,5 +285,18 @@ describe('POST /auth/login e POST /auth/logout', () => {
     expect(invalid.status).toBe(401);
     expect(await invalid.json()).toEqual({ message: 'Sessão inválida ou expirada' });
     expectCleared(invalid);
+  });
+
+  it('devolve o usuário da sessão no GET /auth/me, e 401 sem sessão', async () => {
+    const user = await createUser();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const cookie = await loginAs(user.email);
+
+    const me = await fetch(`${server.baseUrl}/auth/me`, { headers: { cookie } });
+    const anonymous = await fetch(`${server.baseUrl}/auth/me`);
+
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual({ user });
+    expect(anonymous.status).toBe(401);
   });
 });

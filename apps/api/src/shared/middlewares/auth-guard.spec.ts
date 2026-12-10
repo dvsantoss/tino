@@ -48,9 +48,27 @@ describe('authGuard', () => {
     expect(await response.json()).toEqual({ message });
   }
 
+  function clearedCookie(response: Response) {
+    return response.headers.get('set-cookie')?.startsWith('session=;') ?? false;
+  }
+
   it('recusa a requisição sem cookie de sessão', async () => {
     await expectUnauthorized(await get(), SESSION_MESSAGES.missing);
     await expectUnauthorized(await get('outro=1'), SESSION_MESSAGES.missing);
+  });
+
+  it('não mexe nos cookies quando não há sessão', async () => {
+    expect((await get()).headers.get('set-cookie')).toBeNull();
+  });
+
+  it('apaga o cookie de uma sessão inválida ou encerrada', async () => {
+    const token = signSessionToken(USER_ID);
+    const session = verifySessionToken(token);
+    jtis.push(session.jti);
+    await revokeSession(session);
+
+    expect(clearedCookie(await get('session=nao-e-um-jwt'))).toBe(true);
+    expect(clearedCookie(await get(`session=${token}`))).toBe(true);
   });
 
   it('recusa um token adulterado ou assinado com outro segredo', async () => {

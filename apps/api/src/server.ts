@@ -5,29 +5,21 @@ import { authRouter } from '@modules/auth/auth.routes.js';
 import { categoriesRouter } from '@modules/categories/categories.routes.js';
 import { healthRouter } from '@modules/health/health.routes.js';
 import { transactionsRouter } from '@modules/transactions/transactions.routes.js';
-import { usersRouter } from '@modules/users/users.routes.js';
-import { env } from '@shared/config/env.js';
-import { currentUser } from '@shared/middlewares/current-user.js';
 import { errorHandler } from '@shared/middlewares/error-handler.js';
+import { sameOrigin } from '@shared/middlewares/same-origin.js';
 
-type ServerOptions = {
-  devUserEmail?: string;
-};
-
-export function createServer({ devUserEmail = env.DEV_USER_EMAIL }: ServerOptions = {}) {
+// Cada rota declara o próprio authenticate; o route-coverage.spec.ts confere todas
+export function createServer() {
   const app = express();
 
   app.disable('x-powered-by');
+  // A API fica atrás do rewrite do Next: o req.ip passa a ser o do navegador
+  app.set('trust proxy', 1);
   app.use(express.json());
+  app.use(sameOrigin());
 
-  // Antes do usuário atual: responde mesmo sem banco ou sem seed
   app.use(healthRouter);
-
-  // Rotas públicas: o cadastro não depende do usuário de desenvolvimento
   app.use(authRouter);
-
-  app.use(currentUser(devUserEmail));
-  app.use(usersRouter);
   app.use(accountsRouter);
   app.use(categoriesRouter);
   app.use(transactionsRouter);

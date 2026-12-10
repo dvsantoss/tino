@@ -11,19 +11,27 @@ import {
   createCategorySchema,
   updateCategorySchema,
 } from '@modules/categories/categories.schema.js';
+import { authenticate } from '@shared/middlewares/authenticate.js';
 import { validate } from '@shared/middlewares/validate.js';
 
 export const categoriesRouter = Router();
 
-categoriesRouter.get('/categories', getCategories);
-categoriesRouter.post('/categories', validate({ body: createCategorySchema }), postCategory);
+categoriesRouter.get('/categories', authenticate, getCategories);
+categoriesRouter.post(
+  '/categories',
+  authenticate,
+  validate({ body: createCategorySchema }),
+  postCategory,
+);
 categoriesRouter.patch(
   '/categories/:id',
+  authenticate,
   validate({ params: categoryParamsSchema, body: updateCategorySchema }),
   patchCategory,
 );
 categoriesRouter.delete(
   '/categories/:id',
+  authenticate,
   validate({ params: categoryParamsSchema }),
   removeCategory,
 );

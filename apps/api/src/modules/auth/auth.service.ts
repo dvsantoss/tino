@@ -71,3 +71,9 @@ export async function logout(session: SessionToken, ip: string): Promise<void> {
   await revokeSession(session);
   logAccess('access:logout', { ip, target: session.sub });
 }
+
+// O loadUser já garantiu que o usuário existe nesta requisição
+export async function getSessionUser(userId: string): Promise<AuthUser> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  return authUserSchema.parse(user);
+}

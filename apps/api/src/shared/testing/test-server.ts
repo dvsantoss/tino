@@ -9,10 +9,8 @@ export type TestServer = {
 };
 
 // Porta 0: o sistema escolhe uma livre, evitando conflito com a API em dev
-export async function startTestServer(
-  options?: Parameters<typeof createServer>[0],
-): Promise<TestServer> {
-  const server: Server = createServer(options).listen(0);
+export async function startTestServer(): Promise<TestServer> {
+  const server: Server = createServer().listen(0);
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const { port } = server.address() as AddressInfo;
 
