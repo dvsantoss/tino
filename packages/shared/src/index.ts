@@ -1,6 +1,7 @@
 export * from './accounts.ts';
 export * from './categories.ts';
 export * from './category-colors.ts';
+export * from './credentials.ts';
 export * from './date-format.ts';
 export * from './dates.ts';
 export * from './money.ts';

@@ -17,7 +17,13 @@ export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts'],
     // DEV_USER_EMAIL fixo só para o env validar; os testes passam o e-mail dos próprios usuários
-    env: { DATABASE_URL: testDatabaseUrl, DEV_USER_EMAIL: 'dev@test.local' },
+    env: {
+      DATABASE_URL: testDatabaseUrl,
+      DEV_USER_EMAIL: 'dev@test.local',
+      // Segredo só dos testes; o de verdade fica no .env de cada máquina
+      JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres',
+      SESSION_TTL_SECONDS: '28800',
+    },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

@@ -17,7 +17,7 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 ## Dados do usuário
 
 - Toda rota de dados é autenticada e o service recebe o id do usuário logado — nunca do corpo ou da query.
-- O id vem de `req.userId`, gravado pelo middleware `currentUser` (até a T08, o usuário de `DEV_USER_EMAIL`). Rota de dados entra no `server.ts` depois dele; só o `/health` fica antes. Nenhum controller ou service busca o usuário por conta própria.
+- O id vem de `req.userId`, gravado pelo middleware `currentUser` (até a T08, o usuário de `DEV_USER_EMAIL`). Rota de dados entra no `server.ts` depois dele; só o `/health` e as rotas públicas de `/auth` (como o cadastro) ficam antes. Nenhum controller ou service busca o usuário por conta própria.
 - Toda consulta filtra por esse usuário, inclusive buscas por id (`findFirst({ where: { id, userId } })`): registro de outro usuário responde `NotFoundError`, como se não existisse.
 - **Id no corpo** (a conta e a categoria de uma transação) também é buscado com `userId`: de outro usuário ou inexistente responde `NotFoundError`. Malformado no corpo é `ValidationError` (400) com a mensagem do campo ("Escolha uma conta."), porque o `validate` só converte em 404 os `params`.
 - **Id malformado também é 404**: o schema de `params` usa `z.uuid(<mensagem de não encontrado>)`, e o `validate` responde `NotFoundError` quando os parâmetros falham. Sem isso, o Prisma rejeitaria o uuid com um 500.
@@ -48,6 +48,7 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 
 - Valide a entrada com o middleware `validate({ body, params, query })` (`shared/middlewares/validate.ts`) e um schema zod em `<dominio>.schema.ts`. Corpo inválido vira `ValidationError` (400) com a mensagem do primeiro campo; o valor validado substitui `req.body`/`req.params`/`req.query` (texto com `trim`, campos extras descartados, então um `userId` no corpo nunca chega ao service).
 - **Regra que o web também valida** (limites, tipos, mensagens) fica em constantes de `@repo/shared` (ex.: `accounts.ts`); cada app monta o próprio schema com elas.
+- **Exceção: credenciais.** Nome, e-mail e senha usam os schemas zod prontos de `@repo/shared` (`credentials.ts`), porque uma diferença entre os lados (um `.trim()` na senha) faria o navegador aceitar uma senha e a API gravar outra.
 - **Schema zod mora num arquivo `.schema.ts` só dele**, também fora dos módulos (`shared/config/env.schema.ts`). Quem valida importa o schema; o teste do schema é o `.schema.spec.ts` ao lado.
 - **Query** inválida também é `ValidationError` (400). No Express 5, `req.query` é só getter: o `validate` grava o valor convertido com `Object.defineProperty`, e o controller lê `req.query` já tipado pelo schema.
 - **Busca de texto sem acento**: o `mode: 'insensitive'` do Prisma ignora maiúscula, mas não acento. A busca é um `prisma.$queryRaw` com template (parâmetros, nunca concatenação) que compara `translate(lower(coluna), …)` com o termo normalizado pelo mesmo mapa, escapando os curingas do `LIKE`; os ids encontrados entram no `where` do Prisma (`id in [...]`). Modelo: `modules/transactions/transactions.filters.ts`.
