@@ -17,3 +17,18 @@ export async function register(payload: RegisterPayload): Promise<AuthUser> {
   const { data } = await api.post<{ user: AuthUser }>('/auth/register', payload);
   return data.user;
 }
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+};
+
+export async function login(payload: LoginPayload): Promise<AuthUser> {
+  const { data } = await api.post<{ user: AuthUser }>('/auth/login', payload);
+  return data.user;
+}
+
+// A API encerra a sessão e apaga o cookie, que o JavaScript não consegue apagar sozinho
+export async function logout(): Promise<void> {
+  await api.post('/auth/logout');
+}

@@ -14,7 +14,7 @@ function render(user: CurrentUser | undefined): string {
   query.data = user;
   return renderToStaticMarkup(
     <NewTransactionProvider>
-      <AppShell>
+      <AppShell onSignOut={() => {}} isSigningOut={false}>
         <p>conteúdo</p>
       </AppShell>
     </NewTransactionProvider>,
@@ -22,11 +22,11 @@ function render(user: CurrentUser | undefined): string {
 }
 
 describe('AppShell', () => {
-  it('mostra o avatar com o nome do usuário atual', () => {
+  it('mostra o avatar com o nome e o e-mail do usuário atual no menu da conta', () => {
     const html = render({ id: '1', name: 'davi', email: 'davi@tino.local' });
 
-    expect(html).toContain('role="img" aria-label="davi"');
-    expect(html).toMatch(/aria-label="davi"[^>]*>D</);
+    expect(html).toMatch(/aria-label="Conta: davi"[^>]*><span aria-hidden="true">D</);
+    expect(html).toContain('davi@tino.local');
   });
 
   it('sem usuário (carregando ou erro), mostra a moldura sem avatar e sem erro', () => {

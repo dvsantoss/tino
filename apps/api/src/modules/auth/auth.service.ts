@@ -1,13 +1,24 @@
 import { createDefaultCategories, Prisma } from '@repo/database';
 import { AUTH_MESSAGES } from '@repo/shared';
 
-import { authUserSchema, type AuthUser, type RegisterInput } from '@modules/auth/auth.schema.js';
-import { signSessionToken } from '@modules/auth/auth.token.js';
+import { revokeSession } from '@modules/auth/auth.revocation.js';
+import {
+  authUserSchema,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from '@modules/auth/auth.schema.js';
+import { signSessionToken, type SessionToken } from '@modules/auth/auth.token.js';
 import { prisma } from '@shared/database/prisma.js';
-import { ConflictError } from '@shared/errors/http-error.js';
-import { hashPassword } from '@shared/utils/hash.js';
+import { ConflictError, UnauthorizedError } from '@shared/errors/http-error.js';
+import { logAccess } from '@shared/logging/access-log.js';
+import { comparePassword, hashPassword, hashPasswordSync } from '@shared/utils/hash.js';
 
 export type RegisterResult = { token: string; user: AuthUser };
+export type LoginResult = RegisterResult;
+
+// Compara mesmo sem usuário, para o tempo de resposta não revelar quais e-mails têm conta
+export const DUMMY_PASSWORD_HASH = hashPasswordSync('senha-falsa-so-para-igualar-o-tempo');
 
 export async function register({ name, email, password }: RegisterInput): Promise<RegisterResult> {
   // Checa antes do bcrypt para não gastar ~250 ms com um e-mail que já tem conta
@@ -32,4 +43,31 @@ export async function register({ name, email, password }: RegisterInput): Promis
     }
     throw error;
   }
+}
+
+export async function login({ email, password }: LoginInput, ip: string): Promise<LoginResult> {
+  const user = await prisma.user.findUnique({ where: { email } });
+  const isPasswordValid = await comparePassword(
+    password,
+    user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );
+
+  if (!user || !isPasswordValid) {
+    logAccess('access:login', {
+      ip,
+      target: user?.id,
+      result: 'failure',
+      reason: user ? 'invalid-password' : 'user-not-found',
+    });
+    throw new UnauthorizedError(AUTH_MESSAGES.invalidCredentials);
+  }
+
+  logAccess('access:login', { ip, target: user.id, result: 'success' });
+  return { token: signSessionToken(user.id), user: authUserSchema.parse(user) };
+}
+
+// Encerra só esta sessão, mesmo que o usuário não exista mais
+export async function logout(session: SessionToken, ip: string): Promise<void> {
+  await revokeSession(session);
+  logAccess('access:logout', { ip, target: session.sub });
 }

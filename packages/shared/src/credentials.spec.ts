@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ZodType } from 'zod';
 
-import { AUTH_MESSAGES, emailSchema, passwordSchema, userNameSchema } from './credentials.ts';
+import {
+  AUTH_MESSAGES,
+  emailSchema,
+  loginPasswordSchema,
+  passwordSchema,
+  userNameSchema,
+} from './credentials.ts';
 
 function messages(schema: ZodType, value: unknown): string[] {
   const result = schema.safeParse(value);
@@ -82,5 +88,25 @@ describe('userNameSchema', () => {
     expect(userNameSchema.safeParse('Al').success).toBe(true);
     expect(userNameSchema.safeParse('a'.repeat(60)).success).toBe(true);
     expect(firstMessage(userNameSchema, 'a'.repeat(61))).toBe(AUTH_MESSAGES.nameTooLong);
+  });
+});
+
+describe('loginPasswordSchema', () => {
+  it('pede a senha quando ela falta ou está vazia', () => {
+    expect(firstMessage(loginPasswordSchema, undefined)).toBe(AUTH_MESSAGES.passwordRequired);
+    expect(firstMessage(loginPasswordSchema, '')).toBe(AUTH_MESSAGES.passwordRequired);
+  });
+
+  it('aceita senha fora da regra de força do cadastro', () => {
+    expect(loginPasswordSchema.safeParse('abc').success).toBe(true);
+  });
+
+  it('mantém o teto de 64 caracteres', () => {
+    expect(loginPasswordSchema.safeParse('a'.repeat(64)).success).toBe(true);
+    expect(firstMessage(loginPasswordSchema, 'a'.repeat(65))).toBe(AUTH_MESSAGES.passwordTooLong);
+  });
+
+  it('não tira os espaços da senha', () => {
+    expect(loginPasswordSchema.parse('  Senha@123 ')).toBe('  Senha@123 ');
   });
 });

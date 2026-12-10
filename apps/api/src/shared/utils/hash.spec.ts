@@ -1,3 +1,4 @@
+import { SEED_PASSWORD, SEED_USER } from '@repo/database';
 import { describe, expect, it } from 'vitest';
 
 import { comparePassword, hashPassword, hashPasswordSync } from '@shared/utils/hash.js';
@@ -29,5 +30,10 @@ describe('hash', () => {
 
     expect(passwordHash).toMatch(/^\$2b\$12\$/);
     expect(await comparePassword(PASSWORD, passwordHash)).toBe(true);
+  });
+
+  it('confere que o hash do usuário do seed é o da senha de desenvolvimento', async () => {
+    expect(SEED_USER.passwordHash).toMatch(/^\$2b\$12\$/);
+    expect(await comparePassword(SEED_PASSWORD, SEED_USER.passwordHash)).toBe(true);
   });
 });

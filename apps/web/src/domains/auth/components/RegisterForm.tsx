@@ -4,6 +4,7 @@ import { AUTH_MESSAGES, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/s
 import { isAxiosError } from 'axios';
 import { useState, type FormEvent } from 'react';
 
+import { AuthTextLink } from '@/domains/auth/components/AuthTextLink';
 import { useRegister } from '@/domains/auth/hooks/useRegister';
 import {
   REGISTER_FORM_FIELDS,
@@ -140,6 +141,9 @@ export function RegisterForm() {
       </form>
 
       <div className="flex flex-col gap-3.5 border-t border-line pt-5.5">
+        <span className="text-prose">
+          Já tem conta? <AuthTextLink href="/entrar">Entrar</AuthTextLink>
+        </span>
         <span className="type-note text-muted">Seus dados ficam só com você.</span>
       </div>
     </>

@@ -1,4 +1,4 @@
-import type { CookieOptions, Request } from 'express';
+import type { CookieOptions, Request, RequestHandler } from 'express';
 
 import { env } from '@shared/config/env.js';
 
@@ -28,3 +28,9 @@ export function readSessionCookie(req: Pick<Request, 'headers'>): string | undef
 
   return undefined;
 }
+
+// Antes de qualquer verificação: o cookie HttpOnly só some se a API mandar, mesmo numa resposta 401
+export const clearSessionCookie: RequestHandler = (_req, res, next) => {
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions());
+  next();
+};

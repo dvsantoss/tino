@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => router.pathname }));
 
 function render(pathname: string, user?: ShellUser): string {
   router.pathname = pathname;
-  return renderToStaticMarkup(<NavRail user={user} />);
+  return renderToStaticMarkup(<NavRail user={user} onSignOut={() => {}} isSigningOut={false} />);
 }
 
 function links(html: string): string[] {
@@ -53,7 +53,11 @@ describe('NavRail', () => {
     expect(render('/')).not.toContain('rounded-full');
   });
 
-  it('mostra a inicial maiúscula do usuário no avatar', () => {
-    expect(render('/', { name: 'davi' })).toMatch(/role="img" aria-label="davi"[^>]*>D<\/div>/);
+  it('mostra a inicial maiúscula do usuário no botão do menu da conta', () => {
+    const html = render('/', { name: 'davi', email: 'davi@tino.local' });
+
+    expect(html).toMatch(
+      /<button [^>]*aria-label="Conta: davi"[^>]*><span aria-hidden="true">D<\/span>/,
+    );
   });
 });

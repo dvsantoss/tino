@@ -2,11 +2,14 @@
 
 import { CATEGORY_COLORS } from '@repo/shared';
 
+// Senha só do banco local de desenvolvimento, documentada no README
+export const SEED_PASSWORD = 'Tino@2026';
+
 export const SEED_USER = {
   name: 'Davi',
   email: 'davi@tino.local',
-  // Não corresponde a nenhuma senha: o login (e o hash) chegam na M1
-  passwordHash: '!seed-sem-senha',
+  // Hash bcrypt (12 rounds) de SEED_PASSWORD, pronto para o pacote não depender do bcrypt
+  passwordHash: '$2b$12$tJZ7QtUtwg1aEkdxuiaf6OHNtb2r2a52DEcQ0ZVq4VespepWy8heq',
 } as const;
 
 export type AccountKey = 'checking' | 'digital' | 'reserve' | 'wallet' | 'card';

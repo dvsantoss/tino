@@ -72,6 +72,12 @@ describe('RegisterForm', () => {
     expect(describedBy(passwordInput())).toBe(PASSWORD_HINT);
   });
 
+  it('leva ao login pelo link "Entrar"', () => {
+    renderForm();
+
+    expect(screen.getByRole('link', { name: 'Entrar' }).getAttribute('href')).toBe('/entrar');
+  });
+
   it('cria a conta com o e-mail normalizado, atualiza o usuário atual e vai para a Visão geral', async () => {
     const { invalidate, user } = renderForm();
 

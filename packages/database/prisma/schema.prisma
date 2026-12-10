@@ -135,3 +135,13 @@ model Budget {
   @@unique([userId, categoryId, startMonth])
   @@map("budgets")
 }
+
+// Sessões encerradas antes de expirar; sem user_id, porque sair vale mesmo com o usuário apagado
+model RevokedSession {
+  jti       String   @id @db.Uuid
+  // Depois disso o próprio token já é recusado, e a linha pode ser apagada
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("revoked_sessions")
+}

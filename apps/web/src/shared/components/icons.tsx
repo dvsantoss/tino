@@ -143,3 +143,11 @@ export function FilterIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function SignOutIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9" />
+    </Icon>
+  );
+}

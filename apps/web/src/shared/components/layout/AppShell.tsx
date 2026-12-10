@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 
 import { NavRail } from '@/shared/components/layout/NavRail';
 import { TabBar } from '@/shared/components/layout/TabBar';
+import type { SignOutProps } from '@/shared/components/layout/UserMenu';
 import { useCurrentUser } from '@/shared/hooks/useCurrentUser';
 
-export function AppShell({ children }: { children: ReactNode }) {
+// O sair vem por prop: quem liga ao domínio de auth é a camada app
+export function AppShell({ children, ...signOut }: SignOutProps & { children: ReactNode }) {
   // Sem dado (carregando ou erro), o rail fica sem avatar
   const { data: user } = useCurrentUser();
 
@@ -18,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Pular para o conteúdo
       </a>
-      <NavRail user={user} />
+      <NavRail user={user} {...signOut} />
       <main
         id="main-content"
         tabIndex={-1}
@@ -26,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
-      <TabBar />
+      <TabBar {...signOut} />
     </div>
   );
 }

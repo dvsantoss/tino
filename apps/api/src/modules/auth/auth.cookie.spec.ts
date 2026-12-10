@@ -1,7 +1,9 @@
+import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   SESSION_COOKIE,
+  clearSessionCookie,
   readSessionCookie,
   sessionCookieOptions,
 } from '@modules/auth/auth.cookie.js';
@@ -50,5 +52,17 @@ describe('readSessionCookie', () => {
     expect(readSessionCookie(withCookie('theme=dark;  session=abc.def.ghi ; lang=pt'))).toBe(
       'abc.def.ghi',
     );
+  });
+});
+
+describe('clearSessionCookie', () => {
+  it('apaga o cookie de sessão com as mesmas opções da gravação e segue', () => {
+    const res = { clearCookie: vi.fn() };
+    const next = vi.fn();
+
+    void clearSessionCookie({} as Request, res as unknown as Response, next as NextFunction);
+
+    expect(res.clearCookie).toHaveBeenCalledExactlyOnceWith(SESSION_COOKIE, sessionCookieOptions());
+    expect(next).toHaveBeenCalledOnce();
   });
 });

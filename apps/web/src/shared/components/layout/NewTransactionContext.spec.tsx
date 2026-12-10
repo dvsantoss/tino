@@ -25,7 +25,7 @@ describe('NewTransactionContext', () => {
     const user = userEvent.setup();
     render(
       <NewTransactionProvider>
-        <TabBar />
+        <TabBar onSignOut={() => {}} isSigningOut={false} />
         <Probe />
       </NewTransactionProvider>,
     );
