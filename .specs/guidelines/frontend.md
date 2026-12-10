@@ -41,7 +41,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 ## Estrutura
 
 - `src/app/(app)|(auth)` só monta a página: importa do domínio e não tem lógica.
-- **Telas de entrada** (cadastro e login, grupo `(auth)`, sem a moldura) usam o `AuthSplitScreen` de `domains/auth` (`LoginOdometro.dc.html`): simulação de juros compostos à esquerda, conteúdo à direita; abaixo de `lg`, só o conteúdo. A altura não se troca por `className`: o `cn` só junta classes e não resolve conflito do Tailwind, então tamanho novo vira variante do componente.
+- **Telas de entrada** (cadastro e login, grupo `(auth)`, sem a moldura) usam o `AuthSplitScreen` de `domains/auth` (`LoginOdometro.dc.html`): simulação de juros compostos à esquerda, conteúdo à direita; abaixo de `lg`, só o conteúdo. A altura não se troca por `className`: o `cn` só junta classes e não resolve conflito do Tailwind, então tamanho novo vira variante do componente. Os links de texto entre as telas ("Criar conta", "Entrar") usam o `AuthTextLink`.
 - A lógica vive em `src/domains/<dominio>/{components,hooks,services,schemas,utils}`. O que é usado por mais de um domínio vai para `src/shared`.
 - Antes de criar um componente, procure um equivalente em `src/shared` e no domínio.
 
@@ -53,6 +53,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Título da aba:** a página exporta `metadata = { title: 'Contas' }`, e o layout raiz completa com " · tino". Não escreva o sufixo à mão.
 - **A 404 fica fora da moldura:** `app/not-found.tsx` (tela em `shared/components/NotFoundScreen.tsx`) atende as URLs que não existem e todo `notFound()` lançado abaixo dele, trocando inclusive a moldura de `(app)`.
 - **Nova transação é da moldura, não uma rota:** o `NewTransactionContext` (`shared/components/layout`) guarda só o aberto/fechado; o `+` da tab bar e o `NewTransactionButton` chamam `open()`, e o `app/(app)/layout.tsx` monta o `NewTransactionHost` do domínio. `shared` nunca importa de domínio: quem junta os dois é a camada `app`.
+- **"Sair" também vem de fora da moldura:** o `AppShell` recebe `onSignOut` e `isSigningOut` por prop e os repassa ao `UserMenu` (o avatar do rail, que abre um popover com nome, e-mail e "Sair") e ao "Mais" da tab bar. Quem liga ao `useLogout` do domínio é o `SignedInShell` (`domains/auth`), montado pelo `app/(app)/layout.tsx`.
 - **Atalho de tecla única** usa `useKeyboardShortcut` (`shared/hooks`), que ignora campo editável, Ctrl/⌘/Alt e modal aberto. Atalho com modificador dentro de um formulário (`⌘↵`) é `onKeyDown` do próprio `<form>`.
 - **Layout diferente por largura** (não só estilo) usa `useMediaQuery('(min-width: 768px)')`, o `md` da moldura. Esconder por CSS duplicaria campos no DOM, o que confunde leitor de tela e testes.
 - **Altura da tab bar** fica só em `--tab-bar-height` (`globals.css`). Algo fixo no rodapé do celular deve usar essa variável para não ficar atrás da tab bar.
@@ -75,6 +76,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - Componente estático: `renderToStaticMarkup` no ambiente `node` (o padrão).
 - **Interação** (clicar, digitar, enviar): `// @vitest-environment jsdom` na primeira linha do arquivo, com `@testing-library/react` e `user-event`. O `shared/testing/setup.ts` limpa o DOM entre os testes e simula o `showModal`/`close` do `<dialog>`, que o jsdom não tem (sem inércia nem foco: isso fica para o teste manual).
 - Mocke o módulo de `services/` do domínio (`vi.mock`) e use um `QueryClient` novo por teste, com `retry: false`.
+- **Popover no jsdom:** o jsdom não tem a API de popover (`showPopover`, `popoverTarget` não abre nada), mas esconde `[popover]` com `display: none`. Ache o conteúdo com `getByRole(..., { hidden: true })` e deixe a navegação por teclado dentro do popover para o teste manual.
 - **Limpe mocks com `vi.clearAllMocks()`, não com `mockReset()`**: depois do `mockReset`, a promessa rejeitada de um `mockRejectedValue` chega ao Vitest como rejeição não tratada e derruba o teste, mesmo quando o código a captura.
 - Contas e categorias de teste vêm de `account()` e `category()` (`shared/testing/fixtures.ts`), só com o que importa ao cenário.
 - Data fixa: `vi.useFakeTimers({ toFake: ['Date'], now })`, que congela o `today()` sem travar os timers do `user-event`.

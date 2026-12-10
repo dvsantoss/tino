@@ -24,6 +24,8 @@ export const AUTH_MESSAGES = {
   passwordWeak:
     'A senha deve conter letras maiúsculas, minúsculas, números e ao menos um caractere especial',
   emailTaken: 'Este e-mail já está em uso',
+  // Igual para e-mail sem conta e senha errada: a resposta não revela qual dos dois errou
+  invalidCredentials: 'E-mail ou senha incorretos',
 } as const;
 
 // Schemas usados pela API e pelo web, para as duas validações nunca divergirem
@@ -49,3 +51,9 @@ export const passwordSchema = z
   .min(PASSWORD_MIN_LENGTH, AUTH_MESSAGES.passwordTooShort)
   .max(PASSWORD_MAX_LENGTH, AUTH_MESSAGES.passwordTooLong)
   .regex(PASSWORD_PATTERN, AUTH_MESSAGES.passwordWeak);
+
+// Login sem regra de força: se a regra mudar, quem tem senha antiga continua entrando
+export const loginPasswordSchema = z
+  .string({ error: AUTH_MESSAGES.passwordRequired })
+  .min(1, AUTH_MESSAGES.passwordRequired)
+  .max(PASSWORD_MAX_LENGTH, AUTH_MESSAGES.passwordTooLong);

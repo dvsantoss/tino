@@ -3,15 +3,20 @@
 import Link from 'next/link';
 import { useId, useRef } from 'react';
 
-import { MoreIcon } from '@/shared/components/icons';
+import { MoreIcon, SignOutIcon } from '@/shared/components/icons';
 import { tabBarItemClassName } from '@/shared/components/layout/tabBarItem';
+import type { SignOutProps } from '@/shared/components/layout/UserMenu';
 import { cn } from '@/shared/utils/cn';
 import { NAV_ITEMS, type NavSection } from '@/shared/utils/navigation';
 
 const MORE_ITEMS = NAV_ITEMS.filter(({ inMoreMenu }) => inMoreMenu);
 
 // Popover nativo: Esc, toque fora e a volta do foco ao botão vêm do navegador
-export function MoreMenu({ activeSection }: { activeSection: NavSection | null }) {
+export function MoreMenu({
+  activeSection,
+  onSignOut,
+  isSigningOut,
+}: SignOutProps & { activeSection: NavSection | null }) {
   const panelId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const isActive = MORE_ITEMS.some(({ section }) => section === activeSection);
@@ -49,6 +54,15 @@ export function MoreMenu({ activeSection }: { activeSection: NavSection | null }
             );
           })}
         </ul>
+        <button
+          type="button"
+          onClick={onSignOut}
+          disabled={isSigningOut}
+          className="focus-ring flex h-13 w-full items-center gap-3 border-t border-line px-5 hover:bg-surface"
+        >
+          <SignOutIcon size={20} />
+          {isSigningOut ? 'Saindo…' : 'Sair'}
+        </button>
       </div>
     </>
   );

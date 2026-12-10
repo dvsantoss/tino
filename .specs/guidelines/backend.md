@@ -22,6 +22,13 @@ Complementa a seção Arquitetura do [`CLAUDE.md`](../../CLAUDE.md). Em caso de 
 - **Id no corpo** (a conta e a categoria de uma transação) também é buscado com `userId`: de outro usuário ou inexistente responde `NotFoundError`. Malformado no corpo é `ValidationError` (400) com a mensagem do campo ("Escolha uma conta."), porque o `validate` só converte em 404 os `params`.
 - **Id malformado também é 404**: o schema de `params` usa `z.uuid(<mensagem de não encontrado>)`, e o `validate` responde `NotFoundError` quando os parâmetros falham. Sem isso, o Prisma rejeitaria o uuid com um 500.
 
+## Sessão
+
+- **`authGuard`** (`shared/middlewares/auth-guard.ts`) lê o cookie `session`, verifica o JWT e consulta `revoked_sessions`, gravando `req.session` (`{ sub, jti, exp }`). Responde 401 com "Sessão não encontrada", "Sessão inválida ou expirada" ou "Sessão encerrada". Até a T08, só o logout o usa.
+- **Encerrar sessão** é `revokeSession` (`modules/auth/auth.revocation.ts`): grava o `jti` até o `exp` e apaga as linhas vencidas na mesma chamada. Não há Redis: a lista mora no Postgres.
+- **Cookie `HttpOnly` só a API apaga**: rota que encerra sessão começa com `clearSessionCookie`, antes de qualquer verificação, para o `Set-Cookie` sair até na resposta de erro.
+- **Log de acesso** é `logAccess` (`shared/logging/access-log.ts`): uma linha JSON por `console.info`, com campos tipados (`ip`, `target`, `result`, `reason`), para senha e token não terem por onde entrar.
+
 ## Dinheiro e datas
 
 Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca reimplemente nem copie.
@@ -38,7 +45,7 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 - **Orçamento tem vigência**: vale a partir de `startMonth` (dia 1) até um mais novo da mesma categoria. Mudar o valor cria um registro novo.
 - **Transferência** são duas transações `TRANSFER` com o mesmo `transferId` e sem categoria, uma saída (`< 0`) e uma entrada (`> 0`). Não entram em receitas nem despesas. A lógica fica em `modules/transactions/transactions.transfers.ts`; a ponta de saída é a "cara" da transferência (o id da linha do extrato e do detalhe).
 - **Escrita que muda mais de uma linha** precisa ser tudo ou nada. Uma instrução SQL sozinha já é atômica: grave várias linhas num só `createManyAndReturn`/`createMany` e apague num só `deleteMany`. Instruções diferentes (dois `update` com dados diferentes, ou mover lançamentos e apagar) vão em `prisma.$transaction(async (tx) => …)`.
-- **Schema**: models em inglês, tabelas e colunas em snake_case via `@@map`/`@map`; ids `uuid(7)`; toda tabela de dados tem `userId`.
+- **Schema**: models em inglês, tabelas e colunas em snake_case via `@@map`/`@map`; ids `uuid(7)`; toda tabela de dados tem `userId`. Exceção: `revoked_sessions` é controle de sessão, não dado do usuário, e fica sem `user_id` para o logout gravar mesmo com o usuário apagado.
 - **Acesso**: use o client de `@shared/database/prisma.js`, nunca `new PrismaClient`. Ele recusa dinheiro não inteiro (`NonIntegerMoneyError`), porque o Prisma truncaria `10.5` para `10` calado.
 - **Datas lidas do banco** chegam como meia-noite UTC: extraia o dia com `fromDbDate`, nunca com `getDate()`.
 - **Migration**: mude o `schema.prisma` e rode `pnpm db:migrate --name <descricao>`. A migration gerada é versionada.
@@ -54,6 +61,6 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 - **Busca de texto sem acento**: o `mode: 'insensitive'` do Prisma ignora maiúscula, mas não acento. A busca é um `prisma.$queryRaw` com template (parâmetros, nunca concatenação) que compara `translate(lower(coluna), …)` com o termo normalizado pelo mesmo mapa, escapando os curingas do `LIKE`; os ids encontrados entram no `where` do Prisma (`id in [...]`). Modelo: `modules/transactions/transactions.filters.ts`.
 - **Lista separada por vírgula na query** (`?accounts=a,b`), não chave repetida: o axios mandaria `accounts[]=`. O schema separa, tira repetidos e trata lista vazia como ausente.
 - **Paginação** é por `offset`, com o helper único de `shared/pagination/pagination.ts`: `offsetSchema` na query, `pageQuery(offset, size)` no `findMany` (busca uma linha a mais) e `toPage` para devolver `{ items, nextOffset }` (`null` no fim). A ordenação tem sempre um desempate único (`id`) para não variar entre páginas. Não reimplemente.
-- Erros: lance as classes de `shared/errors/http-error.ts` — `ValidationError` (400), `NotFoundError` (404) e `ConflictError` (409, ex.: nome repetido, exclusão bloqueada), sobre a base `HttpError(status, message)`; status novo ganha classe nova no mesmo arquivo. O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
+- Erros: lance as classes de `shared/errors/http-error.ts` — `ValidationError` (400), `UnauthorizedError` (401, sem sessão ou credenciais erradas), `NotFoundError` (404) e `ConflictError` (409, ex.: nome repetido, exclusão bloqueada), sobre a base `HttpError(status, message)`; status novo ganha classe nova no mesmo arquivo. O `errorHandler`, último no `server.ts`, responde `{ message }`, loga os 5xx e troca erro desconhecido por "Erro interno no servidor.". Mensagens ao usuário em pt-BR, sem stack trace nem detalhe interno.
 - Teste de rota sobe o servidor real com `startTestServer({ devUserEmail })` (`shared/testing/test-server.ts`) e chama com `fetch`; o usuário é criado pelo teste.
 - Mudar rota, payload ou código de erro é mudança de contrato: precisa estar no plano e ter autorização.

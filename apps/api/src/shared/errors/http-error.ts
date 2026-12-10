@@ -15,6 +15,13 @@ export class ValidationError extends HttpError {
   }
 }
 
+// Sem sessão válida, ou credenciais erradas no login
+export class UnauthorizedError extends HttpError {
+  constructor(message: string) {
+    super(401, message);
+  }
+}
+
 // Também para registro de outro usuário: para quem chama, ele não existe
 export class NotFoundError extends HttpError {
   constructor(message: string) {

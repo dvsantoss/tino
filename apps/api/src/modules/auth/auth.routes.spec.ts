@@ -156,3 +156,136 @@ describe('POST /auth/register', () => {
     expect(JSON.stringify(consoleError.mock.calls.map(String))).not.toContain(PASSWORD);
   });
 });
+
+describe('POST /auth/login e POST /auth/logout', () => {
+  let server: TestServer;
+
+  beforeAll(async () => {
+    // Usuário de desenvolvimento que não existe: login e logout não podem depender dele
+    server = await startTestServer({ devUserEmail: `ninguem-${crypto.randomUUID()}@test.local` });
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email: { in: emails } } });
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  function post(path: string, body?: unknown, cookie?: string) {
+    return fetch(`${server.baseUrl}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(cookie ? { cookie } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  async function createUser() {
+    const email = newEmail();
+    const response = await post('/auth/register', { name: 'Ana', email, password: PASSWORD });
+    return ((await response.json()) as RegisterJson).user;
+  }
+
+  function sessionCookie(response: Response) {
+    const [cookie = ''] = response.headers.getSetCookie();
+    const [pair = '', ...attributes] = cookie.split('; ');
+    const [name, value = ''] = pair.split('=');
+    return { name, value, attributes };
+  }
+
+  async function loginAs(email: string) {
+    const response = await post('/auth/login', { email, password: PASSWORD });
+    return `session=${sessionCookie(response).value}`;
+  }
+
+  function expectCleared(response: Response) {
+    const { name, value, attributes } = sessionCookie(response);
+    expect(name).toBe('session');
+    expect(value).toBe('');
+    expect(attributes).toEqual(
+      expect.arrayContaining(['Path=/', 'Expires=Thu, 01 Jan 1970 00:00:00 GMT', 'HttpOnly']),
+    );
+  }
+
+  it('abre a sessão com o e-mail em qualquer caixa, com o token só no cookie', async () => {
+    const user = await createUser();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const response = await post('/auth/login', {
+      email: `  ${user.email.toUpperCase()} `,
+      password: PASSWORD,
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(JSON.parse(body)).toEqual({ user });
+
+    const { name, value, attributes } = sessionCookie(response);
+    expect(name).toBe('session');
+    expect(verifySessionToken(value).sub).toBe(user.id);
+    expect(body).not.toContain(value);
+    expect(attributes).toEqual(
+      expect.arrayContaining(['Max-Age=28800', 'Path=/', 'HttpOnly', 'SameSite=Lax']),
+    );
+  });
+
+  it('responde igual para e-mail sem conta e senha errada, sem cookie', async () => {
+    const user = await createUser();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const wrongPassword = await post('/auth/login', { email: user.email, password: 'Errada@1' });
+    const unknownEmail = await post('/auth/login', { email: newEmail(), password: PASSWORD });
+
+    for (const response of [wrongPassword, unknownEmail]) {
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ message: AUTH_MESSAGES.invalidCredentials });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+  });
+
+  it('recusa e-mail inválido e senha vazia com a mensagem do campo', async () => {
+    const badEmail = await post('/auth/login', { email: 'ana@', password: PASSWORD });
+    const noPassword = await post('/auth/login', { email: newEmail(), password: '' });
+
+    expect(badEmail.status).toBe(400);
+    expect(await badEmail.json()).toEqual({ message: AUTH_MESSAGES.emailInvalid });
+    expect(noPassword.status).toBe(400);
+    expect(await noPassword.json()).toEqual({ message: AUTH_MESSAGES.passwordRequired });
+  });
+
+  it('sai: responde 204, apaga o cookie e o mesmo token passa a ser recusado', async () => {
+    const user = await createUser();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const cookie = await loginAs(user.email);
+
+    const logout = await post('/auth/logout', undefined, cookie);
+
+    expect(logout.status).toBe(204);
+    expectCleared(logout);
+
+    const again = await post('/auth/logout', undefined, cookie);
+    expect(again.status).toBe(401);
+    expect(await again.json()).toEqual({ message: 'Sessão encerrada' });
+    expectCleared(again);
+
+    const { jti } = verifySessionToken(cookie.slice('session='.length));
+    await prisma.revokedSession.delete({ where: { jti } });
+  });
+
+  it('apaga o cookie mesmo quando não há sessão válida', async () => {
+    const missing = await post('/auth/logout');
+    const invalid = await post('/auth/logout', undefined, 'session=nao-e-um-jwt');
+
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toEqual({ message: 'Sessão não encontrada' });
+    expectCleared(missing);
+    expect(invalid.status).toBe(401);
+    expect(await invalid.json()).toEqual({ message: 'Sessão inválida ou expirada' });
+    expectCleared(invalid);
+  });
+});

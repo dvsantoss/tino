@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { CoinMark } from '@/shared/components/CoinMark';
-import { Avatar } from '@/shared/components/layout/Avatar';
+import { UserMenu, type SignOutProps } from '@/shared/components/layout/UserMenu';
 import { cn } from '@/shared/utils/cn';
 import { getActiveSection, NAV_ITEMS } from '@/shared/utils/navigation';
 
-export type ShellUser = { name: string };
+export type ShellUser = { name: string; email: string };
 
-export function NavRail({ user }: { user?: ShellUser }) {
+export function NavRail({ user, ...signOut }: SignOutProps & { user?: ShellUser }) {
   const activeSection = getActiveSection(usePathname());
 
   return (
@@ -39,7 +39,7 @@ export function NavRail({ user }: { user?: ShellUser }) {
       })}
       {user && (
         <div className="mt-auto">
-          <Avatar name={user.name} />
+          <UserMenu user={user} {...signOut} />
         </div>
       )}
     </nav>

@@ -52,6 +52,8 @@ Enquanto não há login (M4), a API trata como "usuário atual" o dono do e-mail
 - Com `NODE_ENV=production`, a API se recusa a subir: sem login, ela não roda em produção.
 - O usuário sai na T08 (sessão e proteção de rotas), que troca esse middleware pela sessão e remove `DEV_USER_EMAIL`.
 
+**Entrar no app:** em `http://localhost:3000/entrar`, use `davi@tino.local` e a senha `Tino@2026`, que o seed grava (só no banco local). Até a T08, as telas mostram os dados desse usuário com ou sem sessão.
+
 O web chama a API por `/api/*`, que o Next repassa para `API_URL` (padrão `http://localhost:3333`). Para apontar para outra API, defina `API_URL` ao subir o web; trocar o valor exige reiniciar o `pnpm dev`.
 
 ### Scripts da raiz

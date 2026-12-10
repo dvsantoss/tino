@@ -12,7 +12,7 @@ function render(pathname: string): string {
   router.pathname = pathname;
   return renderToStaticMarkup(
     <NewTransactionProvider>
-      <TabBar />
+      <TabBar onSignOut={() => {}} isSigningOut={false} />
     </NewTransactionProvider>,
   );
 }
@@ -86,5 +86,11 @@ describe('TabBar', () => {
     const panelId = /id="([^"]+)" popover="auto"/.exec(html)?.[1];
     expect(target).toBeDefined();
     expect(target).toBe(panelId);
+  });
+
+  it('põe o "Sair" no fim do painel do Mais', () => {
+    const html = render('/');
+    const panel = html.slice(html.indexOf('popover="auto"'));
+    expect(panel).toMatch(/<button [^>]*>.*Sair<\/button><\/div>/);
   });
 });
