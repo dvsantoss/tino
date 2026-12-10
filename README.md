@@ -30,11 +30,11 @@ corepack enable
 ```bash
 pnpm install                                               # instala tudo, gera o client do Prisma e ativa o pré-commit
 cp .env.example .env                                       # preencha: usuário, senha e banco do Postgres
-cp apps/api/.env.example apps/api/.env                     # preencha as URLs com os mesmos valores
-cp packages/database/.env.example packages/database/.env   # idem (CLI do Prisma e testes)
+cp apps/api/.env.example apps/api/.env                     # preencha as URLs com os mesmos valores e o JWT_SECRET
+cp packages/database/.env.example packages/database/.env   # idem, e o usuário de exemplo (SEED_USER_*)
 pnpm db:up                                                 # sobe o PostgreSQL no Docker
 pnpm db:migrate                                            # cria as tabelas
-pnpm db:seed                                               # dados de exemplo (usuário "Davi", 12 meses)
+pnpm db:seed                                               # usuário de exemplo do .env, com 12 meses de dados
 pnpm dev                                                   # sobe web e API juntos
 ```
 
@@ -43,16 +43,21 @@ pnpm dev                                                   # sobe web e API junt
 | Web | http://localhost:3000                                               |
 | API | http://localhost:3333 (saúde: `GET /health` → `{ "status": "ok" }`) |
 
-### Usuário de desenvolvimento
+### Usuário de exemplo
 
-Enquanto não há login (M4), a API trata como "usuário atual" o dono do e-mail em `DEV_USER_EMAIL` (`apps/api/.env`; o `.env.example` já traz o do seed, `davi@tino.local`). Tudo o que a API lê ou grava é desse usuário, e `GET /me` devolve `{ id, name, email }` dele, que o rail mostra no avatar.
+O seed cria uma conta com 12 meses de dados de exemplo, com o nome, o e-mail e a senha que **você** define em `packages/database/.env` (`SEED_USER_NAME`, `SEED_USER_EMAIL` e `SEED_USER_PASSWORD`). Nenhum deles fica no repositório.
 
-- Sem a variável, ou com um valor que não é e-mail, a API não sobe e diz qual variável está errada.
-- Se o usuário não existir no banco, as rotas de dados respondem 500 com "Usuário de desenvolvimento … não encontrado. Rode pnpm db:seed."; o `GET /health` continua respondendo.
-- Com `NODE_ENV=production`, a API se recusa a subir: sem login, ela não roda em produção.
-- O usuário sai na T08 (sessão e proteção de rotas), que troca esse middleware pela sessão e remove `DEV_USER_EMAIL`.
+- A senha segue a regra do cadastro (8+ caracteres, com maiúscula, minúscula, número e símbolo). O seed guarda só o hash dela no banco; no login, a API compara a senha digitada com esse hash.
+- Sem alguma das variáveis, ou com um valor inválido, o seed para antes de tocar no banco e diz o que corrigir. Com `NODE_ENV=production`, ele se recusa a rodar.
+- Rodar de novo apaga e recria só o usuário desse e-mail. Se você trocar o e-mail, o antigo continua no banco até um `pnpm db:reset`.
 
-**Entrar no app:** em `http://localhost:3000/entrar`, use `davi@tino.local` e a senha `Tino@2026`, que o seed grava (só no banco local). Até a T08, as telas mostram os dados desse usuário com ou sem sessão.
+Depois do seed, entre em `http://localhost:3000/entrar` com esse e-mail e essa senha.
+
+### Sessão
+
+Toda tela e toda rota de dados exigem login. A sessão é um cookie `HttpOnly` que só a API grava e lê: sem ele, o web manda para `/entrar` e, depois de entrar, volta para a página que você tentou abrir. Só `GET /health`, `POST /auth/register` e `POST /auth/login` são públicas.
+
+A API recusa criar, editar ou excluir vindo de outro site (proteção contra CSRF): ela só aceita escrita com a origem do web, em `WEB_URL` (`apps/api/.env`, padrão do exemplo `http://localhost:3000`).
 
 O web chama a API por `/api/*`, que o Next repassa para `API_URL` (padrão `http://localhost:3333`). Para apontar para outra API, defina `API_URL` ao subir o web; trocar o valor exige reiniciar o `pnpm dev`.
 
@@ -93,7 +98,7 @@ O planejamento está nas [issues](https://github.com/dvsantoss/tino/issues), org
 - **M1** · Contas
 - **M2** · Categorias
 - **M3** · Transações
-- **M4** · Autenticação (até lá, a API usa o usuário de desenvolvimento do seed)
+- **M4** · Autenticação
 - **M5** · Orçamentos
 - **M6** · Dashboard
 
