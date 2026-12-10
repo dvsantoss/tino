@@ -8,23 +8,27 @@ import {
   BUDGETS,
   SEED_EXTRA_INCOME_CATEGORIES,
   SEED_SUBCATEGORIES,
-  SEED_USER,
   type AccountKey,
 } from './fixtures.js';
 import { buildMonths } from './history.js';
 
-export type SeedOptions = { today?: Date };
+export type SeedUser = { name: string; email: string; passwordHash: string };
+
+export type SeedOptions = { user: SeedUser; today?: Date };
 
 /** Apaga e recria o usuário de exemplo com 12 meses de dados. Não toca em outros usuários. */
-export async function seed(prisma: DatabaseClient, { today = new Date() }: SeedOptions = {}) {
+export async function seed(
+  prisma: DatabaseClient,
+  { user: seedUser, today = new Date() }: SeedOptions,
+) {
   const todayIso = appToday(today);
   const current = parseIsoDate(todayIso);
   const months = buildMonths(current);
 
   return prisma.$transaction(
     async (tx) => {
-      await tx.user.deleteMany({ where: { email: SEED_USER.email } });
-      const user = await tx.user.create({ data: SEED_USER });
+      await tx.user.deleteMany({ where: { email: seedUser.email } });
+      const user = await tx.user.create({ data: seedUser });
       const userId = user.id;
 
       await createDefaultCategories(tx, userId);

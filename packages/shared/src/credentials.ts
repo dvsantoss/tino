@@ -10,6 +10,9 @@ export const EMAIL_MAX_LENGTH = 254;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 64;
 
+// Custo do bcrypt, o mesmo na API e no seed
+export const PASSWORD_SALT_ROUNDS = 12;
+
 const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
 
 export const AUTH_MESSAGES = {

@@ -1,18 +1,19 @@
-import { addMonths, fromDbDate, makeIsoDate } from '@repo/shared';
+import { addMonths, fromDbDate, makeIsoDate, PASSWORD_SALT_ROUNDS } from '@repo/shared';
+import { compare, hash } from 'bcrypt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestClient, uniqueEmail } from '../testing/test-client.js';
-import {
-  FOOD_BY_MONTH,
-  LAST_SIX_MONTHS,
-  MONTHLY_EXPENSE,
-  MONTHLY_INCOME,
-  SEED_USER,
-} from './fixtures.js';
+import { FOOD_BY_MONTH, LAST_SIX_MONTHS, MONTHLY_EXPENSE, MONTHLY_INCOME } from './fixtures.js';
 import { seed } from './seed.js';
 
 const prisma = createTestClient();
 const TODAY = new Date('2026-11-24T12:00:00.000Z'); // 24/11/2026, como nas telas
+const SEED_PASSWORD = 'Exemplo@123';
+const SEED_USER = {
+  name: 'Exemplo',
+  email: uniqueEmail('seed'),
+  passwordHash: await hash(SEED_PASSWORD, PASSWORD_SALT_ROUNDS),
+};
 const monthPrefix = (offset: number) => addMonths('2026-11-01', offset).slice(0, 7);
 
 type Row = Awaited<ReturnType<typeof loadTransactions>>[number];
@@ -38,13 +39,23 @@ beforeAll(async () => {
   otherUserId = other.id;
   await prisma.account.create({ data: { userId: otherUserId, name: 'Conta', type: 'CHECKING' } });
 
-  await seed(prisma, { today: TODAY });
+  await seed(prisma, { user: SEED_USER, today: TODAY });
   rows = await loadTransactions();
 });
 
 afterAll(async () => {
-  await prisma.user.delete({ where: { id: otherUserId } });
+  await prisma.user.deleteMany({ where: { id: otherUserId } });
+  await prisma.user.deleteMany({ where: { email: SEED_USER.email } });
   await prisma.$disconnect();
+});
+
+describe('seed · usuário', () => {
+  it('grava o usuário recebido, com o hash que confere com a senha', async () => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: SEED_USER.email } });
+
+    expect(user).toMatchObject({ name: 'Exemplo', passwordHash: SEED_USER.passwordHash });
+    expect(await compare(SEED_PASSWORD, user.passwordHash)).toBe(true);
+  });
 });
 
 describe('seed · categorias', () => {
@@ -282,7 +293,7 @@ describe('seed · rodar de novo', () => {
       users: await prisma.user.count({ where: { email: SEED_USER.email } }),
     };
 
-    await seed(prisma, { today: TODAY });
+    await seed(prisma, { user: SEED_USER, today: TODAY });
 
     expect(await prisma.user.count({ where: { email: SEED_USER.email } })).toBe(before.users);
     expect(await loadTransactions()).toHaveLength(before.tx);
@@ -292,7 +303,7 @@ describe('seed · rodar de novo', () => {
 
 describe('seed · antes do fim do mês', () => {
   it('não cria lançamento depois de hoje e mantém o cartão começando zerado', async () => {
-    await seed(prisma, { today: new Date('2026-11-10T12:00:00.000Z') });
+    await seed(prisma, { user: SEED_USER, today: new Date('2026-11-10T12:00:00.000Z') });
     const cut = await loadTransactions();
     const accounts = await prisma.account.findMany({ where: { user: { email: SEED_USER.email } } });
 

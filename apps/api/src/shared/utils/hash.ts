@@ -1,9 +1,8 @@
+import { PASSWORD_SALT_ROUNDS } from '@repo/shared';
 import { compare, hash, hashSync } from 'bcrypt';
 
-export const SALT_ROUNDS = 12;
-
 export function hashPassword(password: string): Promise<string> {
-  return hash(password, SALT_ROUNDS);
+  return hash(password, PASSWORD_SALT_ROUNDS);
 }
 
 export function comparePassword(password: string, passwordHash: string): Promise<boolean> {
@@ -12,5 +11,5 @@ export function comparePassword(password: string, passwordHash: string): Promise
 
 // Trava o processo por ~250 ms: só para gerar um hash no boot, nunca numa requisição
 export function hashPasswordSync(password: string): string {
-  return hashSync(password, SALT_ROUNDS);
+  return hashSync(password, PASSWORD_SALT_ROUNDS);
 }
