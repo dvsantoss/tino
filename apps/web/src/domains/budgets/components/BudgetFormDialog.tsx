@@ -193,7 +193,7 @@ function BudgetForm({
         <p className="type-body text-prose">{MESSAGES.hint}</p>
 
         <ul className="flex flex-col">
-          {rows.map(({ category }) => {
+          {rows.map(({ category, committed }) => {
             const fieldId = `${fieldsId}-${category.id}`;
             const errorId = `${fieldId}-error`;
             const error = errors[category.id];
@@ -234,6 +234,11 @@ function BudgetForm({
                       <PlusIcon size={16} strokeWidth={1.8} />
                     </button>
                   </div>
+                  {committed > 0 && (
+                    <span className="type-note text-muted">
+                      já comprometido: <Money cents={committed} />
+                    </span>
+                  )}
                   {error && (
                     <span id={errorId} className="type-note text-alert">
                       {error}
