@@ -1,4 +1,11 @@
-import { makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
+import {
+  addMonths,
+  daysInMonth,
+  makeIsoDate,
+  parseIsoDate,
+  toDbDate,
+  today as appToday,
+} from '@repo/shared';
 
 import { createDefaultCategories } from '../categories/default-categories.js';
 import type { DatabaseClient } from '../client.js';
@@ -6,6 +13,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import {
   ACCOUNTS,
   BUDGETS,
+  FUTURE_EXPENSES,
   SEED_EXTRA_INCOME_CATEGORIES,
   SEED_SUBCATEGORIES,
   type AccountKey,
@@ -115,7 +123,7 @@ export async function seed(
           rows.push({ ...base, accountId: accountIds[t.to], amount: t.amount });
         }
       }
-      // O mês atual vai até o dia 22: o que cai depois de hoje fica de fora para não haver lançamento futuro
+      // O histórico vai até hoje; o futuro vem só de FUTURE_EXPENSES
       const lastDay = toDbDate(todayIso).getTime();
       await tx.transaction.createMany({
         data: rows.filter((r) => new Date(r.date).getTime() <= lastDay),
@@ -134,6 +142,26 @@ export async function seed(
           data: { initialBalance: account.finalBalance - sum },
         });
       }
+
+      // Fora do saldo inicial acima: o saldo de hoje ignora o que vem depois
+      const futureRows = FUTURE_EXPENSES.flatMap((e) => {
+        const { year, month } = parseIsoDate(addMonths(todayIso, e.monthOffset));
+        const day = e.day === 'last' ? daysInMonth(year, month) : e.day;
+        const date = makeIsoDate(year, month, day);
+        if (date <= todayIso) return [];
+        return [
+          {
+            userId,
+            accountId: accountIds[e.account],
+            categoryId: categoryId(e.category),
+            type: 'EXPENSE' as const,
+            amount: -e.amount,
+            date: toDbDate(date),
+            description: e.description,
+          },
+        ];
+      });
+      await tx.transaction.createMany({ data: futureRows });
 
       // Cada mês tem os próprios orçamentos; os do design se repetem nos 12 meses
       await tx.budget.createMany({
