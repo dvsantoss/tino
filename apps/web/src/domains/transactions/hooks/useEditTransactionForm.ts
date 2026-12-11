@@ -12,7 +12,7 @@ import {
   type EditTransactionValues,
 } from '@/domains/transactions/schemas/edit-transaction.schema';
 import type { TransactionDetail } from '@/domains/transactions/services/transactions';
-import { digitsToAmount } from '@/domains/transactions/utils/keypad';
+import { digitsToAmount } from '@/shared/utils/amount-input';
 
 export const SAVE_ERROR = 'Não foi possível salvar. Tente de novo.';
 

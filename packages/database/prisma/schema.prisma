@@ -123,8 +123,8 @@ model Budget {
   id         String   @id @default(uuid(7)) @db.Uuid
   userId     String   @map("user_id") @db.Uuid
   categoryId String   @map("category_id") @db.Uuid
-  // Vale a partir deste mês (sempre dia 1) até um orçamento mais novo da categoria
-  startMonth DateTime @map("start_month") @db.Date
+  // Sempre dia 1; cada mês tem os próprios valores, sem herdar de outro
+  month      DateTime @db.Date
   amount     Int
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
@@ -132,7 +132,7 @@ model Budget {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: NoAction)
 
-  @@unique([userId, categoryId, startMonth])
+  @@unique([userId, categoryId, month])
   @@map("budgets")
 }
 

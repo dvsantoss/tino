@@ -21,7 +21,7 @@ import {
   quickDates,
   type QuickDate,
 } from '@/domains/transactions/utils/quick-dates';
-import { formatTypedAmount } from '@/domains/transactions/utils/keypad';
+import { formatTypedAmount } from '@/shared/utils/amount-input';
 import { amountPrefix } from '@/domains/transactions/utils/transaction-display';
 import { isSaveShortcut, saveShortcutLabel } from '@/domains/transactions/utils/shortcut-label';
 import { Button } from '@/shared/components/Button';

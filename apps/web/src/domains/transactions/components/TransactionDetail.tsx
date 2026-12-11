@@ -16,7 +16,7 @@ import { useTransactionDetail } from '@/domains/transactions/hooks/useTransactio
 import type { TransactionDetail as Detail } from '@/domains/transactions/services/transactions';
 import { categoryOptions } from '@/domains/transactions/utils/category-options';
 import { activeAccountsInOrder } from '@/domains/transactions/utils/default-account';
-import { formatTypedAmount } from '@/domains/transactions/utils/keypad';
+import { formatTypedAmount } from '@/shared/utils/amount-input';
 import { TRANSFER_LABEL } from '@/domains/transactions/utils/transaction-display';
 import { Button } from '@/shared/components/Button';
 import { DialogHeader } from '@/shared/components/DialogHeader';
