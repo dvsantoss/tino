@@ -7,6 +7,10 @@
   --shadow-*: initial;
   --inset-shadow-*: initial;
   --animate-coin-spin: coin-spin 4s ease-in-out infinite;
+  --animate-chart-reveal: chart-reveal 900ms ease-out both;
+  --animate-grow-x: grow-x 600ms ease-out both;
+  --animate-grow-y: grow-y 500ms ease-out both;
+  --animate-fade-in: fade-in 150ms ease-out both;
   --drop-shadow-*: initial;
   --radius-*: initial;
 
@@ -32,6 +36,35 @@
   55%,
   100% {
     transform: rotateY(360deg);
+  }
+}
+
+/* Gráfico se desenha da esquerda para a direita; a folga de 10% não corta traço que vaza do SVG */
+@keyframes chart-reveal {
+  from {
+    clip-path: inset(-10% 100% -10% -10%);
+  }
+  to {
+    clip-path: inset(-10%);
+  }
+}
+
+/* Barras crescem a partir da base (combinar com origin-left ou origin-bottom) */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 
@@ -96,6 +129,15 @@
   font-weight: 400;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Listras diagonais da Hachura: o comprometido na barra de progresso */
+@utility bg-hatch-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-hatch) 0 2px,
+    transparent 2px 5px
+  );
 }
 
 @utility focus-ring {

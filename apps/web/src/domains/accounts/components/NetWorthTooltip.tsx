@@ -18,7 +18,11 @@ export function NetWorthTooltip({ point, coordinate, isLast }: NetWorthTooltipPr
   const onRight = left < 50;
 
   return (
-    <div aria-hidden="true" data-testid="net-worth-tooltip" className="pointer-events-none">
+    <div
+      aria-hidden="true"
+      data-testid="net-worth-tooltip"
+      className="pointer-events-none animate-fade-in motion-reduce:animate-none"
+    >
       <div
         className="absolute top-0 bottom-0 border-l border-dashed border-ink"
         style={{ left: `${left}%` }}

@@ -48,7 +48,7 @@ export function NetWorthChart({ points }: { points: NetWorthPoint[] }) {
           height="100%"
           viewBox="0 0 600 200"
           preserveAspectRatio="none"
-          className="absolute inset-0 block"
+          className="absolute inset-0 block animate-chart-reveal motion-reduce:animate-none"
         >
           <path d={area} className="fill-ink/5" />
           <path

@@ -37,6 +37,57 @@ export const BUDGETS: Record<string, number> = {
   Saúde: 40000,
 };
 
+// Despesas já lançadas com data futura (o comprometido de Orçamentos); só entram as que caem depois de hoje
+export const FUTURE_EXPENSES: {
+  monthOffset: 0 | 1;
+  day: number | 'last';
+  category: string;
+  description: string;
+  account: AccountKey;
+  amount: number;
+}[] = [
+  {
+    monthOffset: 0,
+    day: 'last',
+    category: 'Moradia',
+    description: 'Internet',
+    account: 'checking',
+    amount: 9990,
+  },
+  {
+    monthOffset: 0,
+    day: 'last',
+    category: 'Outros',
+    description: 'Presente de aniversário',
+    account: 'card',
+    amount: 15000,
+  },
+  {
+    monthOffset: 1,
+    day: 5,
+    category: 'Moradia',
+    description: 'Aluguel',
+    account: 'checking',
+    amount: 140000,
+  },
+  {
+    monthOffset: 1,
+    day: 5,
+    category: 'Moradia',
+    description: 'Condomínio',
+    account: 'checking',
+    amount: 18000,
+  },
+  {
+    monthOffset: 1,
+    day: 5,
+    category: 'Moradia',
+    description: 'Conta de luz',
+    account: 'checking',
+    amount: 7000,
+  },
+];
+
 export const SALARY = 580000;
 export const RESERVE_TRANSFER_CURRENT_MONTH = 150000;
 // Aportes na reserva nos 11 meses anteriores (somam 6.350,00)

@@ -17,7 +17,10 @@ const SEED_USER = {
 const monthPrefix = (offset: number) => addMonths('2026-11-01', offset).slice(0, 7);
 
 type Row = Awaited<ReturnType<typeof loadTransactions>>[number];
+// rows: até hoje, o que as telas do design mostram; future: as despesas já lançadas depois de hoje
+let all: Row[];
 let rows: Row[];
+let future: Row[];
 let otherUserId: string;
 
 async function loadTransactions() {
@@ -30,6 +33,10 @@ async function loadTransactions() {
 const inMonth = (offset: number) => (r: Row) => fromDbDate(r.date).startsWith(monthPrefix(offset));
 const sum = (items: Row[]) => items.reduce((total, r) => total + r.amount, 0);
 const expenses = (items: Row[]) => items.filter((r) => r.type === 'EXPENSE');
+const summary = (items: Row[]) =>
+  items
+    .map((r) => `${fromDbDate(r.date)} ${r.type} ${r.category?.name} ${r.description} ${r.amount}`)
+    .sort();
 const topCategory = (r: Row) => r.category?.parent?.name ?? r.category?.name;
 
 beforeAll(async () => {
@@ -40,7 +47,9 @@ beforeAll(async () => {
   await prisma.account.create({ data: { userId: otherUserId, name: 'Conta', type: 'CHECKING' } });
 
   await seed(prisma, { user: SEED_USER, today: TODAY });
-  rows = await loadTransactions();
+  all = await loadTransactions();
+  rows = all.filter((r) => fromDbDate(r.date) <= '2026-11-24');
+  future = all.filter((r) => fromDbDate(r.date) > '2026-11-24');
 });
 
 afterAll(async () => {
@@ -292,7 +301,7 @@ describe('seed · transferências', () => {
 describe('seed · rodar de novo', () => {
   it('recria os dados sem duplicar e sem mexer em outros usuários', async () => {
     const before = {
-      tx: rows.length,
+      tx: all.length,
       users: await prisma.user.count({ where: { email: SEED_USER.email } }),
     };
 
@@ -304,14 +313,38 @@ describe('seed · rodar de novo', () => {
   });
 });
 
+describe('seed · despesas futuras', () => {
+  it('lança despesas no fim do mês atual e o aluguel do mês seguinte', () => {
+    expect(summary(future)).toEqual([
+      '2026-11-30 EXPENSE Moradia Internet -9990',
+      '2026-11-30 EXPENSE Outros Presente de aniversário -15000',
+      '2026-12-05 EXPENSE Moradia Aluguel -140000',
+      '2026-12-05 EXPENSE Moradia Condomínio -18000',
+      '2026-12-05 EXPENSE Moradia Conta de luz -7000',
+    ]);
+  });
+
+  it('deixa fora a despesa do mês atual quando hoje é o último dia', async () => {
+    await seed(prisma, { user: SEED_USER, today: new Date('2026-11-30T12:00:00.000Z') });
+    const after = (await loadTransactions()).filter((r) => fromDbDate(r.date) > '2026-11-30');
+
+    expect(after.map((r) => fromDbDate(r.date))).toEqual([
+      '2026-12-05',
+      '2026-12-05',
+      '2026-12-05',
+    ]);
+  });
+});
+
 describe('seed · antes do fim do mês', () => {
-  it('não cria lançamento depois de hoje e mantém o cartão começando zerado', async () => {
+  it('não cria histórico depois de hoje e mantém o cartão começando zerado', async () => {
     await seed(prisma, { user: SEED_USER, today: new Date('2026-11-10T12:00:00.000Z') });
     const cut = await loadTransactions();
     const accounts = await prisma.account.findMany({ where: { user: { email: SEED_USER.email } } });
+    const afterToday = cut.filter((r) => fromDbDate(r.date) > '2026-11-10');
 
-    expect(cut.length).toBeLessThan(rows.length);
-    expect(cut.every((r) => fromDbDate(r.date) <= '2026-11-10')).toBe(true);
+    expect(cut.length).toBeLessThan(all.length);
+    expect(summary(afterToday)).toEqual(summary(future));
     expect(cut.some((r) => fromDbDate(r.date) === '2026-11-10')).toBe(true);
     expect(accounts.find((a) => a.type === 'CREDIT_CARD')?.initialBalance).toBe(0);
   });

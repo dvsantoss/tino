@@ -1,4 +1,4 @@
-import { BUDGET_MESSAGES, CATEGORY_COLORS } from '@repo/shared';
+import { BUDGET_MESSAGES, CATEGORY_COLORS, toDbDate, toMonthKey, today } from '@repo/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { prisma } from '@shared/database/prisma.js';
@@ -33,6 +33,7 @@ describe('/budgets', () => {
 
   afterEach(async () => {
     await prisma.budget.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
+    await prisma.transaction.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
     await prisma.category.deleteMany({
       where: { userId: { in: [userId, otherUserId] }, parentId: { not: null } },
     });
@@ -116,6 +117,59 @@ describe('/budgets', () => {
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ message: BUDGET_MESSAGES.monthInvalid });
+    });
+  });
+
+  describe('GET /budgets/progress', () => {
+    it('devolve gasto, comprometido e histórico do mês, separados por hoje', async () => {
+      const day = today();
+      const month = toMonthKey(day);
+      await seedBudget(month, home, 170000);
+      const { id: accountId } = await prisma.account.create({
+        data: { userId, name: 'Corrente', type: 'CHECKING' },
+      });
+      await prisma.transaction.create({
+        data: {
+          userId,
+          accountId,
+          categoryId: home,
+          type: 'EXPENSE',
+          amount: -140000,
+          date: toDbDate(day),
+          description: 'Aluguel',
+        },
+      });
+
+      const response = await request('GET', `/budgets/progress?month=${month}`);
+      const body = (await response.json()) as { categories: unknown[] };
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        month,
+        today: day,
+        daily: [{ date: day, amount: 140000 }],
+        commitments: [],
+        nextMonthCommitted: 0,
+      });
+      expect(body.categories).toContainEqual({
+        categoryId: home,
+        spent: 140000,
+        committed: 0,
+        history: expect.arrayContaining([{ month, spent: 140000, budget: 170000 }]) as unknown,
+      });
+    });
+
+    it.each(['2026-13', ''])('recusa o mês "%s"', async (month) => {
+      const response = await request('GET', `/budgets/progress?month=${month}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ message: BUDGET_MESSAGES.monthInvalid });
+    });
+
+    it('responde 401 sem sessão', async () => {
+      const response = await fetch(`${server.baseUrl}/budgets/progress?month=2026-12`);
+
+      expect(response.status).toBe(401);
     });
   });
 

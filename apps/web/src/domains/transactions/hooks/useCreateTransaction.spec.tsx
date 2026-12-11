@@ -12,7 +12,7 @@ vi.mock('@/domains/transactions/services/transactions', () => ({
 }));
 
 describe('useCreateTransaction', () => {
-  it('invalida contas (com o patrimônio), categorias e transações ao salvar', async () => {
+  it('invalida contas (com o patrimônio), categorias, transações e orçamentos ao salvar', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     vi.mocked(createTransaction).mockResolvedValue({
@@ -43,6 +43,7 @@ describe('useCreateTransaction', () => {
       ['accounts'],
       ['categories'],
       ['transactions'],
+      ['budgets'],
     ]);
   });
 });
