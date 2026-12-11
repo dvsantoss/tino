@@ -26,7 +26,7 @@ export function AccountRow({ account, day, onSelect }: AccountRowProps) {
     >
       <AccountSummary account={account} detail={lastActivity} />
       <span className="hidden md:block">
-        <Sparkline values={account.balanceHistory} negative={negative} />
+        <Sparkline values={account.balanceHistory} negative={negative} day={day} />
       </span>
       <span className="type-note hidden text-muted md:block">{lastActivity}</span>
       <Money

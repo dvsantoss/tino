@@ -113,3 +113,13 @@ describe('NetWorthChart — tooltip', () => {
     expect(text(tooltip)).toContain('−');
   });
 });
+
+describe('NetWorthChart — animação', () => {
+  it('se desenha da esquerda para a direita, menos para quem pede menos movimento', () => {
+    const { container } = render(<NetWorthChart points={POINTS} />);
+    const classes = container.querySelector('svg')!.getAttribute('class');
+
+    expect(classes).toContain('animate-chart-reveal');
+    expect(classes).toContain('motion-reduce:animate-none');
+  });
+});

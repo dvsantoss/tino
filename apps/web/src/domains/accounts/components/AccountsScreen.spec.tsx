@@ -347,7 +347,9 @@ describe('AccountsScreen', () => {
       renderScreen();
 
       const row = await screen.findByRole('button', { name: 'Editar Conta corrente' });
-      expect(row.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(row.querySelector('[data-testid="sparkline"]')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
     });
 
     it('a composição tem a barra nomeada e a legenda do exemplo', async () => {
