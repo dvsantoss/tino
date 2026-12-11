@@ -11,12 +11,24 @@ export type DialogProps = {
   // Esc (ou o voltar do Android): preventDefault mantém aberto, para perguntar antes de fechar
   onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void;
   labelledBy: string;
+  // lg: o modal de cópia de orçamento (760px); o cn não resolve max-w conflitantes
+  size?: 'md' | 'lg';
   className?: string;
   children: ReactNode;
 };
 
 // <dialog> nativo em modo modal: o navegador deixa o fundo inerte, fecha no Esc e devolve o foco
-export function Dialog({ open, onClose, onCancel, labelledBy, className, children }: DialogProps) {
+const SIZE_CLASSES = { md: 'max-w-150', lg: 'max-w-190' } as const;
+
+export function Dialog({
+  open,
+  onClose,
+  onCancel,
+  labelledBy,
+  size = 'md',
+  className,
+  children,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -34,7 +46,8 @@ export function Dialog({ open, onClose, onCancel, labelledBy, className, childre
       onClose={onClose}
       onCancel={onCancel}
       className={cn(
-        'm-auto w-full max-w-150 border border-line bg-paper p-0 text-ink backdrop:bg-ink/42',
+        'm-auto w-full border border-line bg-paper p-0 text-ink backdrop:bg-ink/42',
+        SIZE_CLASSES[size],
         'max-md:h-dvh max-md:max-h-none max-md:max-w-none max-md:border-0',
         className,
       )}

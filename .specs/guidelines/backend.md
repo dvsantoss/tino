@@ -45,13 +45,14 @@ Os helpers ficam em `@repo/shared` (`packages/shared`), os mesmos do web. Nunca 
 
 - **Valor com sinal**: entrada na conta é positiva e saída é negativa (despesa `< 0`, receita `> 0`; na transferência, origem `< 0` e destino `> 0`).
 - **Saldo é calculado, nunca guardado**: `saldo inicial + SUM(amount)` até a data desejada.
-- **Orçamento tem vigência**: vale a partir de `startMonth` (dia 1) até um mais novo da mesma categoria. Mudar o valor cria um registro novo.
+- **Orçamento é por mês**: um registro por categoria e mês (`month`, sempre dia 1), sem herança entre meses; repetir um orçamento é copiar (`POST /budgets/copy`). O mês circula como `MonthKey` (`YYYY-MM`, helpers em `periods.ts`) e vira `Date` só na fronteira com o Prisma.
 - **Transferência** são duas transações `TRANSFER` com o mesmo `transferId` e sem categoria, uma saída (`< 0`) e uma entrada (`> 0`). Não entram em receitas nem despesas. A lógica fica em `modules/transactions/transactions.transfers.ts`; a ponta de saída é a "cara" da transferência (o id da linha do extrato e do detalhe).
 - **Escrita que muda mais de uma linha** precisa ser tudo ou nada. Uma instrução SQL sozinha já é atômica: grave várias linhas num só `createManyAndReturn`/`createMany` e apague num só `deleteMany`. Instruções diferentes (dois `update` com dados diferentes, ou mover lançamentos e apagar) vão em `prisma.$transaction(async (tx) => …)`.
 - **Schema**: models em inglês, tabelas e colunas em snake_case via `@@map`/`@map`; ids `uuid(7)`; toda tabela de dados tem `userId`. Exceção: `revoked_sessions` é controle de sessão, não dado do usuário, e fica sem `user_id` para o logout gravar mesmo com o usuário apagado.
 - **Acesso**: use o client de `@shared/database/prisma.js`, nunca `new PrismaClient`. Ele recusa dinheiro não inteiro (`NonIntegerMoneyError`), porque o Prisma truncaria `10.5` para `10` calado.
 - **Datas lidas do banco** chegam como meia-noite UTC: extraia o dia com `fromDbDate`, nunca com `getDate()`.
 - **Migration**: mude o `schema.prisma` e rode `pnpm db:migrate --name <descricao>`. A migration gerada é versionada.
+- **Renomear campo ou coluna**: o Prisma gera `DROP COLUMN` + `ADD COLUMN` e perde os dados. Escreva o `RENAME COLUMN` (e o `RENAME` do índice) à mão, com os nomes que o Prisma usaria; `prisma migrate diff --from-schema <antigo> --to-schema prisma/schema.prisma --script` mostra esse SQL sem banco. Modelo: `migrations/*_budget_month`.
 - **Testes com banco** rodam no `tino_test` (`TEST_DATABASE_URL`) e exigem `pnpm db:up`. Cada teste cria o próprio usuário com e-mail único e apaga no fim.
 
 ## Entrada, saída e erros

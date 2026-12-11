@@ -158,4 +158,29 @@ describe('isolamento entre usuários', () => {
     expect(otherCategory.status).toBe(404);
     expect(await prisma.transaction.count({ where: { userId: ana.userId } })).toBe(1);
   });
+
+  it('cada um lê, grava e copia só os próprios orçamentos', async () => {
+    const month = today().slice(0, 7);
+    for (const owner of [ana, bia]) {
+      await prisma.budget.create({
+        data: {
+          userId: owner.userId,
+          categoryId: owner.categoryId,
+          month: new Date(`${month}-01T00:00:00.000Z`),
+          amount: 1000,
+        },
+      });
+    }
+
+    const read = await (await as(ana, 'GET', `/budgets?month=${month}`)).json();
+    const withOthers = await as(ana, 'PUT', '/budgets', {
+      months: [{ month, budgets: [{ categoryId: bia.categoryId, amount: 1 }] }],
+    });
+    await as(ana, 'PUT', '/budgets', { months: [{ month, budgets: [] }] });
+
+    expect(JSON.stringify(read)).toContain(ana.categoryId);
+    expect(JSON.stringify(read)).not.toContain(bia.categoryId);
+    expect(withOthers.status).toBe(404);
+    expect(await prisma.budget.count({ where: { userId: bia.userId } })).toBe(1);
+  });
 });

@@ -442,12 +442,12 @@ describe('/categories', () => {
     it('apaga os orçamentos da categoria e das subcategorias', async () => {
       const food = await createCategoryFor(userId, 'Alimentação');
       const market = await createCategoryFor(userId, 'Mercado', { parentId: food.id });
-      const startMonth = new Date('2026-11-01');
+      const month = new Date('2026-11-01');
       await prisma.budget.createMany({
         data: [food.id, market.id].map((categoryId) => ({
           userId,
           categoryId,
-          startMonth,
+          month,
           amount: 90000,
         })),
       });

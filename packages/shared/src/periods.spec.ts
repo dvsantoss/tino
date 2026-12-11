@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { lastMonths, monthEnd, monthPeriod, monthStart, previousMonth } from './periods.ts';
+import {
+  isMonthKey,
+  lastMonths,
+  monthEnd,
+  monthKeyToDate,
+  monthPeriod,
+  monthStart,
+  previousMonth,
+  shiftMonthKey,
+  toMonthKey,
+} from './periods.ts';
 import { TIME_ZONES, useTimeZone } from './testing/time-zones.ts';
 
 describe.each(TIME_ZONES)('períodos com a máquina em %s', (timeZone) => {
@@ -50,5 +60,28 @@ describe.each(TIME_ZONES)('períodos com a máquina em %s', (timeZone) => {
 
   it.each([0, -1, 1.5])('recusa %d meses', (count) => {
     expect(() => lastMonths(count, '2026-11-22')).toThrow(RangeError);
+  });
+
+  it.each(['2026-11', '2026-01', '2026-12', '0001-01'])('aceita o mês %s', (text) => {
+    expect(isMonthKey(text)).toBe(true);
+  });
+
+  it.each(['2026-13', '2026-00', '2026-1', '26-11', '2026-11-01', '2026/11', ''])(
+    'recusa o mês "%s"',
+    (text) => {
+      expect(isMonthKey(text)).toBe(false);
+    },
+  );
+
+  it('converte entre data e mês', () => {
+    expect(toMonthKey('2026-11-22')).toBe('2026-11');
+    expect(monthKeyToDate('2026-11')).toBe('2026-11-01');
+  });
+
+  it('anda meses atravessando a virada do ano', () => {
+    expect(shiftMonthKey('2026-11', 1)).toBe('2026-12');
+    expect(shiftMonthKey('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonthKey('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonthKey('2026-12', 11)).toBe('2027-11');
   });
 });

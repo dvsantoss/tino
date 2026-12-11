@@ -1,4 +1,4 @@
-import { addMonths, makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
+import { makeIsoDate, parseIsoDate, toDbDate, today as appToday } from '@repo/shared';
 
 import { createDefaultCategories } from '../categories/default-categories.js';
 import type { DatabaseClient } from '../client.js';
@@ -135,17 +135,16 @@ export async function seed(
         });
       }
 
-      const firstMonth = addMonths(
-        makeIsoDate(current.year, current.month, 1),
-        -(months.length - 1),
-      );
+      // Cada mês tem os próprios orçamentos; os do design se repetem nos 12 meses
       await tx.budget.createMany({
-        data: Object.entries(BUDGETS).map(([name, amount]) => ({
-          userId,
-          categoryId: categoryId(name),
-          startMonth: toDbDate(firstMonth),
-          amount,
-        })),
+        data: months.flatMap(({ year, month }) =>
+          Object.entries(BUDGETS).map(([name, amount]) => ({
+            userId,
+            categoryId: categoryId(name),
+            month: toDbDate(makeIsoDate(year, month, 1)),
+            amount,
+          })),
+        ),
       });
 
       return { userId, transactions: await tx.transaction.count({ where: { userId } }) };

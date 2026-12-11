@@ -11,14 +11,15 @@ O design de referência é o canvas **Finanças Pessoais — Telas**: <https://c
 - Replique fielmente espaçamento, tipografia, cores e textos. Divergência necessária vai para "Divergências do design" no `implementation.md`, com o motivo.
 - Os dados nos artboards são de exemplo: nunca copie valores, nomes ou cálculos fixos para os componentes. O único lugar onde eles entram é o seed de desenvolvimento.
 
-| Tela           | Desktop                 | Mobile                        |
-| -------------- | ----------------------- | ----------------------------- |
-| Visão geral    | `Main.dc.html`          | `MobileDashboard.dc.html`     |
-| Transações     | `Transacoes.dc.html`    | `MobileTransacoes.dc.html`    |
-| Nova transação | `NovaTransacao.dc.html` | `MobileNovaTransacao.dc.html` |
-| Orçamentos     | `Orcamentos.dc.html`    | `MobileOrcamentos.dc.html`    |
-| Contas         | `Contas.dc.html`        | —                             |
-| Categorias     | `Categorias.dc.html`    | —                             |
+| Tela             | Desktop                    | Mobile                        |
+| ---------------- | -------------------------- | ----------------------------- |
+| Visão geral      | `Main.dc.html`             | `MobileDashboard.dc.html`     |
+| Transações       | `Transacoes.dc.html`       | `MobileTransacoes.dc.html`    |
+| Nova transação   | `NovaTransacao.dc.html`    | `MobileNovaTransacao.dc.html` |
+| Orçamentos       | `Orcamentos.dc.html`       | `MobileOrcamentos.dc.html`    |
+| Copiar orçamento | `OrcamentosCopiar.dc.html` | —                             |
+| Contas           | `Contas.dc.html`           | —                             |
+| Categorias       | `Categorias.dc.html`       | —                             |
 
 Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o padrão das telas mobile existentes.
 
@@ -36,7 +37,7 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 - **Contraste:** todo texto fica em 4,5:1 ou mais. Os pares permitidos estão no `theme.spec.ts`. Ficam abaixo, e portanto proibidos para texto: Cinza de apoio sobre Superfície ativa (4,50 arredondado, 4,496 de fato), Positivo e Atenção sobre Superfície.
 - **Hachura (`hatch`) é só desenho** (o miolo da moeda), nunca texto: fica abaixo de 4,5:1 sobre Papel.
 - **Componentes base** em `src/shared/components`: `Button` (`primary`/`secondary`, `md` 36px/`lg` 42px/`xl` 48px, `icon`), `Input` e `Select` (com `label`, `error` e `hint`; `Input` com `fieldSize="lg"` de 46px), `PasswordInput` (o `Input` de senha com o botão de olho), `Label`, `Money` (centavos, com `sign` e `tone`) `CoinIcon` (a moeda com cifrão; decorativa, ou com nome acessível via `label`; tamanho e inclinação pelo `className`) e `Dialog` (modal; `onCancel` intercepta o Esc), `DialogHeader` (cabeçalho do modal, desktop e celular; `cancelLabel` troca o "Cancelar", como o "Voltar" do detalhe) e `Tabs` (abas com setas, `aria-selected` e ids para o painel). A vitrine `/design`, só em desenvolvimento, mostra todos.
-- **Modal é o `Dialog`** (`<dialog>` nativo com `showModal()`): o navegador deixa o fundo inerte, fecha no Esc e devolve o foco a quem abriu. Feche pelo `open={false}` (que chama `close()`), nunca desmontando o diálogo aberto, senão o foco não volta. No celular ele ocupa a tela inteira, com o cabeçalho "Cancelar · título · ação" do `MobileNovaTransacao.dc.html`. Confirmação de ação destrutiva é um passo dentro do próprio modal, nunca o `confirm()` do navegador.
+- **Modal é o `Dialog`** (`<dialog>` nativo com `showModal()`): o navegador deixa o fundo inerte, fecha no Esc e devolve o foco a quem abriu. Feche pelo `open={false}` (que chama `close()`), nunca desmontando o diálogo aberto, senão o foco não volta. No celular ele ocupa a tela inteira, com o cabeçalho "Cancelar · título · ação" do `MobileNovaTransacao.dc.html`. Confirmação de ação destrutiva é um passo dentro do próprio modal, nunca o `confirm()` do navegador. Largura maior é a variante `size="lg"` (760px, o modal de cópia de orçamento), não `className`. Foco inicial num campo que não é o primeiro vai num `requestAnimationFrame` depois de abrir, porque o `showModal()` foca o primeiro controle e o `autoFocus` do React perde para ele (modelos: `FiltersDialog`, `BudgetFormDialog`).
 
 ## Estrutura
 
@@ -94,5 +95,6 @@ Tela sem artboard mobile ainda precisa funcionar em largura de celular; siga o p
 ## Formatação
 
 - A API envia valores em centavos (inteiro) e datas como `YYYY-MM-DD`. A conversão para `R$ 1.234,56` e `31/10/2026` acontece só na exibição, pelos helpers de `@repo/shared`: `formatBRL` (sinal, sem centavos, sem símbolo) e `formatDate` (os formatos do design). Nunca use formatação manual, `toLocaleString` nem `new Date('YYYY-MM-DD')`, que converte o fuso.
-- Valor digitado vira centavos com `toCents` (aceita `1.234,56`, `R$ 12,30`, `12.30`; devolve `null` para o que não é dinheiro). "Hoje" e o mês atual vêm de `today()`, no fuso `America/Sao_Paulo`.
+- Valor digitado vira centavos com `toCents` (aceita `1.234,56`, `R$ 12,30`, `12.30`; devolve `null` para o que não é dinheiro).
+- **Campo de valor tem máscara**: o `onChange` passa por `formatTypedAmount` (`shared/utils/amount-input.ts`), em que só os dígitos contam e entram pelos centavos (`123456` → `1.234,56`), com placeholder `0,00`; o valor inicial vem de `digitsToAmount(String(centavos))`. Atalho de incremento usa `addToAmount` (o "+" de R$ 10 do formulário de orçamento). "Hoje" e o mês atual vêm de `today()`, no fuso `America/Sao_Paulo`.
 - Toda tela trata os estados carregando · vazio · erro · sucesso.

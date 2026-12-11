@@ -27,7 +27,7 @@ export const SEED_EXTRA_INCOME_CATEGORIES: { name: string; color: string }[] = [
   { name: 'Outras receitas', color: CATEGORY_COLORS.other },
 ];
 
-// Orçamentos vigentes desde o primeiro mês do histórico
+// Orçamentos de cada um dos 12 meses do histórico
 export const BUDGETS: Record<string, number> = {
   Alimentação: 90000,
   Moradia: 170000,

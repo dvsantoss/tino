@@ -193,22 +193,25 @@ describe('seed · mês atual', () => {
     expect(sum(card)).toBe(-128490);
   });
 
-  it('tem os orçamentos vigentes no mês atual', async () => {
+  it('tem os mesmos orçamentos em cada um dos 12 meses do histórico', async () => {
     const budgets = await prisma.budget.findMany({
-      where: {
-        user: { email: SEED_USER.email },
-        startMonth: { lte: new Date('2026-11-01T00:00:00Z') },
-      },
+      where: { user: { email: SEED_USER.email } },
       include: { category: true },
     });
-    expect(Object.fromEntries(budgets.map((b) => [b.category.name, b.amount]))).toEqual({
-      Alimentação: 90000,
-      Moradia: 170000,
-      Assinaturas: 20000,
-      Lazer: 50000,
-      Transporte: 60000,
-      Saúde: 40000,
-    });
+    const months = Array.from({ length: 12 }, (_, i) => monthPrefix(i - 11));
+    expect(new Set(budgets.map((b) => fromDbDate(b.month).slice(0, 7)))).toEqual(new Set(months));
+
+    for (const month of months) {
+      const inThisMonth = budgets.filter((b) => fromDbDate(b.month) === `${month}-01`);
+      expect(Object.fromEntries(inThisMonth.map((b) => [b.category.name, b.amount]))).toEqual({
+        Alimentação: 90000,
+        Moradia: 170000,
+        Assinaturas: 20000,
+        Lazer: 50000,
+        Transporte: 60000,
+        Saúde: 40000,
+      });
+    }
   });
 });
 

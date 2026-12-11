@@ -1,4 +1,11 @@
-import { addMonths, daysInMonth, makeIsoDate, parseIsoDate, type IsoDate } from './dates.ts';
+import {
+  addMonths,
+  daysInMonth,
+  isIsoDate,
+  makeIsoDate,
+  parseIsoDate,
+  type IsoDate,
+} from './dates.ts';
 
 /** Intervalo fechado de dias: `start` e `end` entram (date >= start AND date <= end) */
 export type Period = { start: IsoDate; end: IsoDate };
@@ -32,4 +39,26 @@ export function lastMonths(count: number, date: IsoDate): { months: Period[]; pe
     monthPeriod(addMonths(first, index - count + 1)),
   );
   return { months, period: { start: months[0]!.start, end: monthEnd(date) } };
+}
+
+/** Um mês do calendário, como `2026-11`: o mês do orçamento na URL, na API e no web */
+export type MonthKey = string;
+
+const MONTH_KEY_PATTERN = /^\d{4}-\d{2}$/;
+
+export function isMonthKey(text: string): boolean {
+  return MONTH_KEY_PATTERN.test(text) && isIsoDate(`${text}-01`);
+}
+
+export function toMonthKey(date: IsoDate): MonthKey {
+  return date.slice(0, 7);
+}
+
+/** Dia 1 do mês, como o banco guarda */
+export function monthKeyToDate(month: MonthKey): IsoDate {
+  return `${month}-01`;
+}
+
+export function shiftMonthKey(month: MonthKey, offset: number): MonthKey {
+  return toMonthKey(addMonths(monthKeyToDate(month), offset));
 }
