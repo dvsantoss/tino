@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   getBudgetMonths,
+  getBudgetProgressOfMonth,
   getBudgets,
   postBudgetsCopy,
   putBudgets,
@@ -18,6 +19,12 @@ import { validate } from '@shared/middlewares/validate.js';
 export const budgetsRouter = Router();
 
 budgetsRouter.get('/budgets', authenticate, validate({ query: monthQuerySchema }), getBudgets);
+budgetsRouter.get(
+  '/budgets/progress',
+  authenticate,
+  validate({ query: monthQuerySchema }),
+  getBudgetProgressOfMonth,
+);
 budgetsRouter.get(
   '/budgets/months',
   authenticate,

@@ -6,6 +6,7 @@ import type {
   MonthsSummaryQuery,
   SaveBudgetsInput,
 } from '@modules/budgets/budgets.schema.js';
+import { getBudgetProgress } from '@modules/budgets/budgets.progress.js';
 import {
   copyBudgets,
   getMonthBudgets,
@@ -22,6 +23,11 @@ export async function getBudgets(req: Request, res: Response) {
 export async function getBudgetMonths(req: Request, res: Response) {
   const { from, count } = req.query as unknown as MonthsSummaryQuery;
   res.status(200).json(await getMonthsSummary(req.userId, from, count));
+}
+
+export async function getBudgetProgressOfMonth(req: Request, res: Response) {
+  const { month } = req.query as unknown as MonthQuery;
+  res.status(200).json(await getBudgetProgress(req.userId, month));
 }
 
 export async function putBudgets(req: Request<object, unknown, SaveBudgetsInput>, res: Response) {

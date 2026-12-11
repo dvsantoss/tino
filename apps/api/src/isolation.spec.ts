@@ -183,4 +183,36 @@ describe('isolamento entre usuários', () => {
     expect(withOthers.status).toBe(404);
     expect(await prisma.budget.count({ where: { userId: bia.userId } })).toBe(1);
   });
+
+  it('o acompanhamento do mês soma só as transações e os orçamentos de cada um', async () => {
+    const month = today().slice(0, 7);
+    for (const owner of [ana, bia]) {
+      await prisma.budget.create({
+        data: {
+          userId: owner.userId,
+          categoryId: owner.categoryId,
+          month: new Date(`${month}-01T00:00:00.000Z`),
+          amount: 5000,
+        },
+      });
+    }
+
+    for (const [me, other] of [
+      [ana, bia],
+      [bia, ana],
+    ] as const) {
+      const response = await as(me, 'GET', `/budgets/progress?month=${month}`);
+      const body = (await response.json()) as {
+        categories: { categoryId: string; spent: number }[];
+        daily: { amount: number }[];
+      };
+
+      expect(response.status).toBe(200);
+      expect(body.categories).toEqual([
+        expect.objectContaining({ categoryId: me.categoryId, spent: 1000 }),
+      ]);
+      expect(JSON.stringify(body)).not.toContain(other.categoryId);
+      expect(body.daily).toEqual([expect.objectContaining({ amount: 1000 })]);
+    }
+  });
 });
