@@ -6,7 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OverviewScreen } from '@/domains/dashboard/components/OverviewScreen';
-import type { DashboardOverview, DashboardTrends } from '@/domains/dashboard/services/dashboard';
+import type {
+  DashboardDaily,
+  DashboardOverview,
+  DashboardTrends,
+} from '@/domains/dashboard/services/dashboard';
 import { invalidateTransactionQueries } from '@/domains/transactions/hooks/useCreateTransaction';
 import {
   NewTransactionProvider,
@@ -17,6 +21,7 @@ import { account, category } from '@/shared/testing/fixtures';
 const dashboardService = vi.hoisted(() => ({
   getDashboardOverview: vi.fn(),
   getDashboardTrends: vi.fn(),
+  getDashboardDaily: vi.fn(),
 }));
 const accountsService = vi.hoisted(() => ({ listAccounts: vi.fn() }));
 const categoriesService = vi.hoisted(() => ({ listCategories: vi.fn() }));
@@ -73,6 +78,18 @@ function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview
 }
 
 // 12 meses de receitas e despesas, com o mês da tela igual à faixa
+function daily(): DashboardDaily {
+  return {
+    month: '2026-11',
+    today: '2026-11-22',
+    days: Array.from({ length: 30 }, (_, index) => ({
+      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
+      amount: index === 4 ? 165000 : 0,
+    })),
+    peak: { date: '2026-11-05', amount: 165000, description: 'Aluguel' },
+  };
+}
+
 function trends(): DashboardTrends {
   return {
     month: '2026-11',
@@ -114,6 +131,7 @@ describe('OverviewScreen', () => {
     navigation.params = new URLSearchParams();
     dashboardService.getDashboardOverview.mockResolvedValue(overview());
     dashboardService.getDashboardTrends.mockResolvedValue(trends());
+    dashboardService.getDashboardDaily.mockResolvedValue(daily());
     accountsService.listAccounts.mockResolvedValue([CHECKING, WALLET, ARCHIVED]);
     categoriesService.listCategories.mockResolvedValue([FOOD]);
     budgetsService.getBudgets.mockImplementation((month: string) =>
@@ -440,5 +458,52 @@ describe('OverviewScreen', () => {
     renderScreen();
     expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Gastos por categoria' })).toBeNull();
+  });
+
+  it('depois dos gastos por categoria, o calendário do mês e das contas da tela', async () => {
+    navigation.params = new URLSearchParams(`conta=${WALLET.id}`);
+    dashboardService.getDashboardOverview.mockResolvedValue(
+      overview({ accountIds: [WALLET.id], filtered: true }),
+    );
+    renderScreen();
+
+    const calendar = await screen.findByRole('region', { name: 'Gastos por dia' });
+    expect(
+      screen
+        .getByRole('region', { name: 'Gastos por categoria' })
+        .compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(dashboardService.getDashboardDaily).toHaveBeenCalledWith({
+      month: '2026-11',
+      accountIds: [WALLET.id],
+    });
+    expect(await within(calendar).findByText('Pico: 05/11 · Aluguel')).toBeTruthy();
+    expect(
+      within(calendar)
+        .getByRole('link', { name: /^5 de novembro/ })
+        .getAttribute('href'),
+    ).toBe(`/transacoes?de=2026-11-05&ate=2026-11-05&conta=${WALLET.id}&tipo=despesa`);
+  });
+
+  it('lançar uma transação recarrega o calendário', async () => {
+    const { queryClient } = renderScreen();
+    await screen.findByText('Pico: 05/11 · Aluguel');
+
+    await invalidateTransactionQueries(queryClient);
+
+    await waitFor(() => expect(dashboardService.getDashboardDaily).toHaveBeenCalledTimes(2));
+  });
+
+  it('nos estados vazios, não mostra o calendário', async () => {
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ hasTransactions: false }));
+    renderScreen();
+    expect(await screen.findByText('Nenhuma transação ainda')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Gastos por dia' })).toBeNull();
+
+    cleanup();
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ accountIds: [] }));
+    renderScreen();
+    expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Gastos por dia' })).toBeNull();
   });
 });
