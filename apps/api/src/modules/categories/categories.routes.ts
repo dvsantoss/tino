@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   getCategories,
+  getDetail,
   patchCategory,
   postCategory,
   removeCategory,
@@ -17,6 +18,12 @@ import { validate } from '@shared/middlewares/validate.js';
 export const categoriesRouter = Router();
 
 categoriesRouter.get('/categories', authenticate, getCategories);
+categoriesRouter.get(
+  '/categories/:id/detail',
+  authenticate,
+  validate({ params: categoryParamsSchema }),
+  getDetail,
+);
 categoriesRouter.post(
   '/categories',
   authenticate,

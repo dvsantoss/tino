@@ -123,7 +123,7 @@ export async function updateCategory(
   return categories.find((category) => category.id === id)!;
 }
 
-async function findOwnedCategory(userId: string, id: string): Promise<CategoryRecord> {
+export async function findOwnedCategory(userId: string, id: string): Promise<CategoryRecord> {
   const category = await prisma.category.findFirst({ where: { id, userId } });
   if (!category) throw new NotFoundError(CATEGORY_MESSAGES.notFound);
 
