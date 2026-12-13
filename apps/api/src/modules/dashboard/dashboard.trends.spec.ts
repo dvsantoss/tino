@@ -245,4 +245,32 @@ describe('getDashboardTrends', () => {
     // A soma das categorias do mês é a despesa do mês
     expect(trends.months[11]!.expense).toBe(10000);
   });
+
+  // Os gastos por categoria da visão geral leem só as linhas do mês da tela
+  it('as despesas por categoria do mês da tela somam a despesa da visão geral, dentro e fora da janela', async () => {
+    for (const date of ['2026-11-10', '2026-03-10', '2025-06-10', '2027-02-10']) {
+      await entry(checkingId, marketId, 6860, date);
+      await entry(savingsId, homeId, 165000, date);
+      await entry(archivedId, foodId, 20000, date);
+    }
+    // Data futura no mês atual entra; transferência não
+    await entry(checkingId, foodId, 3140, '2026-11-28');
+    await transfer(checkingId, savingsId, 50000, '2026-11-15');
+
+    for (const month of ['2026-11', '2026-03', '2025-06', '2027-02'] as const) {
+      for (const accounts of [undefined, [checkingId]]) {
+        const filters = { month, accounts };
+        const trends = await getDashboardTrends(userId, filters, DAY);
+        const overview = await getDashboardOverview(userId, filters, DAY);
+
+        const rows = trends.expenses.filter((expense) => expense.month === month);
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.reduce((total, row) => total + row.amount, 0)).toBe(overview.expense);
+      }
+    }
+    const current = await getDashboardTrends(userId, { month: '2026-11' }, DAY);
+    expect(
+      current.expenses.filter((expense) => expense.month === '2026-11').map((row) => row.amount),
+    ).toEqual(expect.arrayContaining([30000, 165000]));
+  });
 });

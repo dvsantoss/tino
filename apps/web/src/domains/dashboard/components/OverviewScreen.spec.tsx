@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { shiftMonthKey } from '@repo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -350,9 +350,14 @@ describe('OverviewScreen', () => {
     expect(await screen.findByText('Não foi possível carregar o gráfico.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Saldo' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Resumo de novembro' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    // Gráfico e gastos por categoria leem a mesma consulta: os dois mostram o erro
+    const retries = screen.getAllByRole('button', { name: 'Tentar de novo' });
+    expect(retries).toHaveLength(2);
+    await user.click(retries[0]!);
 
     expect(await screen.findByRole('table', { name: 'Receitas e despesas por mês' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Gastos por categoria' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('sem nenhuma transação, não mostra o seletor nem o gráfico', async () => {
@@ -390,5 +395,50 @@ describe('OverviewScreen', () => {
     await invalidateTransactionQueries(queryClient);
 
     await waitFor(() => expect(dashboardService.getDashboardTrends).toHaveBeenCalledTimes(2));
+  });
+
+  it('abaixo da faixa, os gastos por categoria do mês, com links para o extrato', async () => {
+    dashboardService.getDashboardTrends.mockResolvedValue({
+      ...trends(),
+      categories: [
+        { id: 'home', name: 'Moradia', color: '#6E7FD9' },
+        { id: 'food', name: 'Alimentação', color: '#E0A44A' },
+      ],
+      expenses: [
+        { month: '2026-11', categoryId: 'food', amount: 102040 },
+        { month: '2026-11', categoryId: 'home', amount: 165000 },
+        { month: '2026-10', categoryId: 'home', amount: 99900 },
+      ],
+    });
+    navigation.params = new URLSearchParams(`conta=${WALLET.id}`);
+    dashboardService.getDashboardOverview.mockResolvedValue(
+      overview({ accountIds: [WALLET.id], filtered: true }),
+    );
+    renderScreen();
+
+    const widget = await screen.findByRole('region', { name: 'Gastos por categoria' });
+    expect(
+      screen.getByRole('region', { name: 'Resumo de novembro' }).compareDocumentPosition(widget) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(text(widget)).toContain('R$ 2.670,40em 2 categorias');
+    const home = within(widget).getByRole('link', { name: `Moradia, 61,8%, R$${NBSP}1.650,00` });
+    expect(home.getAttribute('href')).toBe(`/transacoes?conta=${WALLET.id}&categoria=home`);
+    expect(within(widget).getByRole('link', { name: 'Ver tudo →' }).getAttribute('href')).toBe(
+      `/transacoes?conta=${WALLET.id}&tipo=despesa`,
+    );
+  });
+
+  it('nos estados vazios, não mostra os gastos por categoria', async () => {
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ hasTransactions: false }));
+    renderScreen();
+    expect(await screen.findByText('Nenhuma transação ainda')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Gastos por categoria' })).toBeNull();
+
+    cleanup();
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ accountIds: [] }));
+    renderScreen();
+    expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Gastos por categoria' })).toBeNull();
   });
 });
