@@ -140,6 +140,15 @@
   );
 }
 
+/* Linhas finas da Hachura: as despesas no gráfico da Visão geral */
+@utility bg-hatch-lines {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-hatch) 0 1px,
+    transparent 1px 5px
+  );
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: 2px solid var(--color-ink);

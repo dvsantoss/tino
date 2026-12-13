@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { shiftMonthKey } from '@repo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OverviewScreen } from '@/domains/dashboard/components/OverviewScreen';
-import type { DashboardOverview } from '@/domains/dashboard/services/dashboard';
+import type { DashboardOverview, DashboardTrends } from '@/domains/dashboard/services/dashboard';
 import { invalidateTransactionQueries } from '@/domains/transactions/hooks/useCreateTransaction';
 import {
   NewTransactionProvider,
@@ -13,12 +14,19 @@ import {
 } from '@/shared/components/layout/NewTransactionContext';
 import { account, category } from '@/shared/testing/fixtures';
 
-const dashboardService = vi.hoisted(() => ({ getDashboardOverview: vi.fn() }));
+const dashboardService = vi.hoisted(() => ({
+  getDashboardOverview: vi.fn(),
+  getDashboardTrends: vi.fn(),
+}));
 const accountsService = vi.hoisted(() => ({ listAccounts: vi.fn() }));
 const categoriesService = vi.hoisted(() => ({ listCategories: vi.fn() }));
 const budgetsService = vi.hoisted(() => ({ getBudgets: vi.fn(), getBudgetProgress: vi.fn() }));
 const media = vi.hoisted(() => ({ isDesktop: true }));
-const navigation = vi.hoisted(() => ({ params: new URLSearchParams(), push: vi.fn() }));
+const navigation = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  push: vi.fn(),
+  replace: vi.fn(),
+}));
 
 vi.mock('@/domains/dashboard/services/dashboard', () => dashboardService);
 vi.mock('@/domains/accounts/services/accounts', () => accountsService);
@@ -27,7 +35,7 @@ vi.mock('@/domains/budgets/services/budgets', () => budgetsService);
 vi.mock('@/shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.isDesktop }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => navigation.params,
-  useRouter: () => ({ push: navigation.push, replace: vi.fn() }),
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
   usePathname: () => '/',
 }));
 
@@ -64,6 +72,22 @@ function overview(overrides: Partial<DashboardOverview> = {}): DashboardOverview
   };
 }
 
+// 12 meses de receitas e despesas, com o mês da tela igual à faixa
+function trends(): DashboardTrends {
+  return {
+    month: '2026-11',
+    today: '2026-11-22',
+    months: Array.from({ length: 12 }, (_, index) => ({
+      month: shiftMonthKey('2026-11', index - 11),
+      income: index === 11 ? 685000 : 580000,
+      expense: index === 11 ? 431240 : 455000,
+      balance: index === 11 ? 1843055 : 1500000,
+    })),
+    categories: [],
+    expenses: [],
+  };
+}
+
 const text = (element: Element | null) => (element?.textContent ?? '').replaceAll(NBSP, ' ');
 
 function OpenState() {
@@ -89,6 +113,7 @@ describe('OverviewScreen', () => {
     media.isDesktop = true;
     navigation.params = new URLSearchParams();
     dashboardService.getDashboardOverview.mockResolvedValue(overview());
+    dashboardService.getDashboardTrends.mockResolvedValue(trends());
     accountsService.listAccounts.mockResolvedValue([CHECKING, WALLET, ARCHIVED]);
     categoriesService.listCategories.mockResolvedValue([FOOD]);
     budgetsService.getBudgets.mockImplementation((month: string) =>
@@ -265,5 +290,105 @@ describe('OverviewScreen', () => {
     await invalidateTransactionQueries(queryClient);
 
     await waitFor(() => expect(dashboardService.getDashboardOverview).toHaveBeenCalledTimes(2));
+  });
+
+  it('ao lado do saldo, o seletor e o gráfico de receitas × despesas dos 12 meses', async () => {
+    renderScreen();
+
+    const hero = await screen.findByRole('region', { name: 'Saldo e fluxo mensal' });
+    const selector = within(hero).getByRole('group', { name: 'Tipo de gráfico' });
+    const buttons = within(selector).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Receitas × despesas',
+      'Saldo',
+      'Por categoria',
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    const table = await within(hero).findByRole('table', { name: 'Receitas e despesas por mês' });
+    expect(text(within(table).getAllByRole('row').at(-1)!)).toBe(
+      'Novembro 2026R$ 6.850,00R$ 4.312,40',
+    );
+    expect(dashboardService.getDashboardTrends).toHaveBeenCalledWith({
+      month: '2026-11',
+      accountIds: [],
+    });
+  });
+
+  it('trocar o tipo de gráfico grava na URL sem empilhar no histórico', async () => {
+    const { user } = renderScreen();
+
+    await user.click(await screen.findByRole('button', { name: 'Saldo' }));
+
+    expect(navigation.replace).toHaveBeenCalledWith('/?grafico=saldo', { scroll: false });
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('com o tipo na URL, mostra o gráfico dele e o mantém ao trocar o mês', async () => {
+    navigation.params = new URLSearchParams('grafico=saldo');
+    const { user } = renderScreen();
+
+    expect(
+      (await screen.findByRole('button', { name: 'Saldo' })).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(await screen.findByRole('table', { name: 'Saldo no fim de cada mês' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Período: Novembro 2026' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'outubro 2026' }),
+    );
+
+    expect(navigation.push).toHaveBeenCalledWith('/?mes=2026-10&grafico=saldo', { scroll: false });
+  });
+
+  it('erro no gráfico fica no espaço dele, com o saldo e a faixa na tela', async () => {
+    dashboardService.getDashboardTrends.mockRejectedValueOnce(new Error('falhou'));
+    const { user } = renderScreen();
+
+    expect(await screen.findByText('Não foi possível carregar o gráfico.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Saldo' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Resumo de novembro' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('table', { name: 'Receitas e despesas por mês' })).toBeTruthy();
+  });
+
+  it('sem nenhuma transação, não mostra o seletor nem o gráfico', async () => {
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ hasTransactions: false }));
+    renderScreen();
+
+    expect(await screen.findByText('Nenhuma transação ainda')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Tipo de gráfico' })).toBeNull();
+    expect(screen.queryByTestId('trend-chart')).toBeNull();
+  });
+
+  it('no celular, o gráfico fica numa seção entre o saldo e a faixa', async () => {
+    media.isDesktop = false;
+    renderScreen();
+
+    const section = await screen.findByRole('region', { name: 'Receitas e despesas' });
+    expect(within(section).getByRole('group', { name: 'Tipo de gráfico' })).toBeTruthy();
+    const order = [
+      screen.getByRole('region', { name: 'Saldo' }),
+      section,
+      screen.getByRole('region', { name: 'Resumo de novembro' }),
+    ];
+    expect(
+      order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('lançar uma transação recarrega o gráfico', async () => {
+    const { queryClient } = renderScreen();
+    await screen.findByRole('table', { name: 'Receitas e despesas por mês' });
+
+    await invalidateTransactionQueries(queryClient);
+
+    await waitFor(() => expect(dashboardService.getDashboardTrends).toHaveBeenCalledTimes(2));
   });
 });

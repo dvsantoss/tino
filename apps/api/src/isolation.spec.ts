@@ -244,4 +244,27 @@ describe('isolamento entre usuários', () => {
       });
     }
   });
+  it('o gráfico da visão geral soma só as contas, transações e categorias de cada um', async () => {
+    const month = today().slice(0, 7);
+
+    for (const [me, other] of [
+      [ana, bia],
+      [bia, ana],
+    ] as const) {
+      const response = await as(
+        me,
+        'GET',
+        `/dashboard/trends?month=${month}&accounts=${other.accountId}`,
+      );
+      const body = (await response.json()) as {
+        months: { expense: number; balance: number | null }[];
+        categories: { id: string }[];
+      };
+
+      expect(response.status).toBe(200);
+      expect(body.months.at(-1)).toMatchObject({ expense: 1000, balance: -1000 });
+      expect(body.categories.map((category) => category.id)).toEqual([me.categoryId]);
+      expect(JSON.stringify(body)).not.toContain(other.categoryId);
+    }
+  });
 });
