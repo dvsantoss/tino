@@ -8,6 +8,12 @@ export const CATEGORY_COLORS = {
   subscriptions: '#4FB3A2',
   other: '#A3A39E',
   income: '#17794A',
+  // Opções extras, sem categoria padrão; completam a linha do seletor
+  coral: '#DE6B5E',
+  olive: '#9AAE55',
+  brown: '#A9785A',
+  magenta: '#C05FB0',
+  navy: '#3F5E9C',
 } as const;
 
 export type CategoryColorKey = keyof typeof CATEGORY_COLORS;

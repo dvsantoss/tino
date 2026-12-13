@@ -10,6 +10,11 @@ const COLOR_NAMES: Record<CategoryColorKey, string> = {
   subscriptions: 'Verde-água',
   other: 'Cinza',
   income: 'Verde',
+  coral: 'Coral',
+  olive: 'Oliva',
+  brown: 'Marrom',
+  magenta: 'Magenta',
+  navy: 'Azul-marinho',
 };
 
 export const COLOR_OPTIONS = (Object.keys(CATEGORY_COLORS) as CategoryColorKey[]).map((key) => ({
