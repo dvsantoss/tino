@@ -79,6 +79,31 @@ describe('tokens de cor', () => {
   });
 });
 
+// Tinta com transparência sobre Papel, como o navegador compõe `bg-ink/32`
+function tint(alpha: number): string {
+  const channel = (start: number) => {
+    const [ink, paper] = [SPEC_COLORS.ink, SPEC_COLORS.paper].map((hex) =>
+      parseInt(hex.slice(start, start + 2), 16),
+    ) as [number, number];
+    return Math.round(ink * alpha + paper * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+// Tons do calendário de gastos: número em Tinta até o 3 e em Papel no 4
+describe('tons de tinta', () => {
+  it.each([
+    ['ink', 0.06],
+    ['ink', 0.16],
+    ['ink', 0.32],
+    ['paper', 0.62],
+  ] as const)('%s sobre tinta a %s tem contraste de pelo menos 4,5:1', (text, alpha) => {
+    expect(contrast(SPEC_COLORS[text], tint(alpha))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('hex solto', () => {
   it('só aparece no arquivo de tokens', () => {
     const offenders: string[] = [];

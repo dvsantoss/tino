@@ -62,3 +62,28 @@ export async function getDashboardTrends({
   });
   return data;
 }
+
+// Despesa do dia, positiva; 0 sem despesa
+export type DailyAmount = { date: IsoDate; amount: number };
+
+export type DailyPeak = { date: IsoDate; amount: number; description: string };
+
+export type DashboardDaily = {
+  month: MonthKey;
+  today: IsoDate;
+  // Todos os dias do mês, em ordem, inclusive os depois de hoje
+  days: DailyAmount[];
+  // Dia até hoje com a maior despesa; null sem despesa até hoje
+  peak: DailyPeak | null;
+};
+
+export async function getDashboardDaily({
+  month,
+  accountIds,
+}: OverviewFilters): Promise<DashboardDaily> {
+  const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
+  const { data } = await api.get<DashboardDaily>('/dashboard/daily', {
+    params: { month, accounts },
+  });
+  return data;
+}

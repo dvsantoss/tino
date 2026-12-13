@@ -1,4 +1,10 @@
-import { monthKeyToDate, monthPeriod, type MonthKey, type Period } from '@repo/shared';
+import {
+  monthKeyToDate,
+  monthPeriod,
+  type IsoDate,
+  type MonthKey,
+  type Period,
+} from '@repo/shared';
 
 import {
   defaultFilters,
@@ -11,13 +17,13 @@ const STATEMENT_PATH = '/transacoes';
 type StatementScope = { month: MonthKey; accountIds: string[] };
 
 function statementHref(
-  { month, accountIds }: StatementScope,
+  { period, accountIds }: { period: Period; accountIds: string[] },
   currentMonth: Period,
   patch: Partial<StatementFilters>,
 ): string {
   const filters: StatementFilters = {
     ...defaultFilters(currentMonth),
-    period: monthPeriod(monthKeyToDate(month)),
+    period,
     accountIds,
     ...patch,
   };
@@ -30,10 +36,24 @@ export function categoryStatementHref(
   scope: StatementScope & { categoryId: string },
   currentMonth: Period,
 ): string {
-  return statementHref(scope, currentMonth, { categoryIds: [scope.categoryId] });
+  return statementHref(monthScope(scope), currentMonth, { categoryIds: [scope.categoryId] });
 }
 
 // "Ver tudo": o mesmo recorte, só com despesas
 export function expensesStatementHref(scope: StatementScope, currentMonth: Period): string {
-  return statementHref(scope, currentMonth, { types: ['EXPENSE'] });
+  return statementHref(monthScope(scope), currentMonth, { types: ['EXPENSE'] });
+}
+
+// Extrato de um dia só, com as despesas das contas da visão geral
+export function dayStatementHref(
+  { date, accountIds }: { date: IsoDate; accountIds: string[] },
+  currentMonth: Period,
+): string {
+  return statementHref({ period: { start: date, end: date }, accountIds }, currentMonth, {
+    types: ['EXPENSE'],
+  });
+}
+
+function monthScope({ month, accountIds }: StatementScope) {
+  return { period: monthPeriod(monthKeyToDate(month)), accountIds };
 }
