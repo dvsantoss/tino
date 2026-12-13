@@ -1,4 +1,4 @@
-import { formatPercent } from '@/domains/dashboard/utils/percent';
+import { formatPercent } from '@/shared/utils/percent';
 
 // tenths = desktop ("38,3%"); integer = celular ("38%")
 export type SharePrecision = 'tenths' | 'integer';
