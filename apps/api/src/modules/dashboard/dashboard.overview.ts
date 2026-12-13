@@ -32,8 +32,29 @@ export type DashboardOverview = {
 
 const HISTORY_MONTHS = 6;
 
+export type OverviewAccounts = { accountIds: string[]; filtered: boolean; initialBalance: number };
+
+// Contas ativas do usuário; conta de outro usuário, arquivada ou inexistente fica de fora; se nada sobrar, valem todas
+export async function resolveOverviewAccounts(
+  userId: string,
+  accounts: string[] | undefined,
+): Promise<OverviewAccounts> {
+  const active = await prisma.account.findMany({
+    where: { userId, archivedAt: null },
+    select: { id: true, initialBalance: true },
+  });
+  const chosen = accounts ? active.filter((account) => accounts.includes(account.id)) : [];
+  const filtered = chosen.length > 0;
+  const included = filtered ? chosen : active;
+  return {
+    accountIds: included.map((account) => account.id),
+    filtered,
+    initialBalance: included.reduce((total, account) => total + account.initialBalance, 0),
+  };
+}
+
 // Saldo das contas na data: saldo inicial + todas as transações até o dia, inclusive transferências
-async function balanceAt(
+export async function balanceAt(
   userId: string,
   accountIds: string[],
   initialBalance: number,
@@ -47,13 +68,15 @@ async function balanceAt(
   return initialBalance + (sum._sum.amount ?? 0);
 }
 
-// Receitas e despesas por mês, do mais antigo dos 6 anteriores até o mês da tela
-async function monthlyFlows(
+// Receitas e despesas por mês, do mais antigo dos anteriores até o mês da tela.
+// Sem filtro (accountIds null), entram as contas arquivadas, como no extrato
+export async function monthlyFlows(
   userId: string,
   month: MonthKey,
   accountIds: string[] | null,
+  previousMonths: number,
 ): Promise<Map<MonthKey, MonthFlow>> {
-  const first = shiftMonthKey(month, -HISTORY_MONTHS);
+  const first = shiftMonthKey(month, -previousMonths);
   const groups = await prisma.transaction.groupBy({
     by: ['date', 'type'],
     where: {
@@ -69,7 +92,7 @@ async function monthlyFlows(
   });
 
   const flows = new Map<MonthKey, MonthFlow>();
-  for (let offset = -HISTORY_MONTHS; offset <= 0; offset++) {
+  for (let offset = -previousMonths; offset <= 0; offset++) {
     const key = shiftMonthKey(month, offset);
     flows.set(key, { month: key, income: 0, expense: 0 });
   }
@@ -87,16 +110,7 @@ export async function getDashboardOverview(
   { month, accounts }: OverviewFilters,
   day: IsoDate = today(),
 ): Promise<DashboardOverview> {
-  const active = await prisma.account.findMany({
-    where: { userId, archivedAt: null },
-    select: { id: true, initialBalance: true },
-  });
-  // Conta de outro usuário, arquivada ou inexistente fica de fora; se nada sobrar, valem todas
-  const chosen = accounts ? active.filter((account) => accounts.includes(account.id)) : [];
-  const filtered = chosen.length > 0;
-  const included = filtered ? chosen : active;
-  const accountIds = included.map((account) => account.id);
-  const initialBalance = included.reduce((total, account) => total + account.initialBalance, 0);
+  const { accountIds, filtered, initialBalance } = await resolveOverviewAccounts(userId, accounts);
 
   const start = monthKeyToDate(month);
   const last = monthEnd(start);
@@ -106,7 +120,7 @@ export async function getDashboardOverview(
   const [startBalance, endBalance, flows, anyTransaction] = await Promise.all([
     balanceAt(userId, accountIds, initialBalance, addDays(start, -1)),
     balanceAt(userId, accountIds, initialBalance, endDate),
-    monthlyFlows(userId, month, filtered ? accountIds : null),
+    monthlyFlows(userId, month, filtered ? accountIds : null, HISTORY_MONTHS),
     prisma.transaction.findFirst({ where: { userId }, select: { id: true } }),
   ]);
 
