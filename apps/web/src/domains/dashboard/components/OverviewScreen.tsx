@@ -23,10 +23,16 @@ import { OverviewStats } from '@/domains/dashboard/components/OverviewStats';
 import { OverviewWidgets } from '@/domains/dashboard/components/OverviewWidgets';
 import { PeriodButton } from '@/domains/dashboard/components/PeriodButton';
 import { PeriodDialog } from '@/domains/dashboard/components/PeriodDialog';
+import { SpendingCalendar } from '@/domains/dashboard/components/SpendingCalendar';
+import { useDailySpending } from '@/domains/dashboard/hooks/useDailySpending';
 import { useOverview } from '@/domains/dashboard/hooks/useOverview';
 import { useOverviewFilters } from '@/domains/dashboard/hooks/useOverviewFilters';
 import { useTrends } from '@/domains/dashboard/hooks/useTrends';
-import type { DashboardOverview, DashboardTrends } from '@/domains/dashboard/services/dashboard';
+import type {
+  DashboardDaily,
+  DashboardOverview,
+  DashboardTrends,
+} from '@/domains/dashboard/services/dashboard';
 import type { TrendChartType } from '@/domains/dashboard/utils/trend-chart-type';
 import { accountFilterLabel } from '@/domains/dashboard/utils/overview-labels';
 import { NewTransactionButton } from '@/domains/transactions/components/NewTransactionButton';
@@ -50,6 +56,7 @@ export function OverviewScreen() {
   const queries = [overview, accounts, categories, budgets, progress];
   // Em paralelo, mas fora da espera da tela: o gráfico tem carregando e erro próprios
   const trends = useTrends(filters);
+  const daily = useDailySpending(filters);
 
   const summary =
     categories.isSuccess && budgets.isSuccess && progress.isSuccess
@@ -106,6 +113,7 @@ export function OverviewScreen() {
           overview={overview.data}
           summary={summary}
           trends={trends}
+          daily={daily}
           chart={chart}
           onChartChange={setChart}
           currentMonth={currentMonth}
@@ -140,6 +148,7 @@ function OverviewContent({
   overview,
   summary,
   trends,
+  daily,
   chart,
   onChartChange,
   currentMonth,
@@ -148,6 +157,7 @@ function OverviewContent({
   overview: DashboardOverview;
   summary: ProgressSummary;
   trends: UseQueryResult<DashboardTrends>;
+  daily: UseQueryResult<DashboardDaily>;
   chart: TrendChartType;
   onChartChange: (chart: TrendChartType) => void;
   currentMonth: MonthKey;
@@ -174,6 +184,12 @@ function OverviewContent({
             <CategorySpending
               query={trends}
               month={overview.month}
+              accountIds={overview.filtered ? overview.accountIds : []}
+              currentMonth={currentMonth}
+              isDesktop={isDesktop}
+            />
+            <SpendingCalendar
+              query={daily}
               accountIds={overview.filtered ? overview.accountIds : []}
               currentMonth={currentMonth}
               isDesktop={isDesktop}

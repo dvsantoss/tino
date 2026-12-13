@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   categoryStatementHref,
+  dayStatementHref,
   expensesStatementHref,
 } from '@/domains/dashboard/utils/statement-links';
 import { parseStatementFilters } from '@/domains/transactions/utils/statement-filters';
@@ -54,6 +55,26 @@ describe('expensesStatementHref', () => {
   it('no mês atual, sem período na URL', () => {
     expect(expensesStatementHref({ month: '2026-12', accountIds: [] }, CURRENT)).toBe(
       '/transacoes?tipo=despesa',
+    );
+  });
+});
+
+describe('dayStatementHref', () => {
+  it('leva o dia, as contas e só despesas', () => {
+    const href = dayStatementHref({ date: '2026-11-05', accountIds: [ACCOUNT] }, CURRENT);
+
+    expect(href).toBe(`/transacoes?de=2026-11-05&ate=2026-11-05&conta=${ACCOUNT}&tipo=despesa`);
+    expect(parse(href).filters).toMatchObject({
+      period: { start: '2026-11-05', end: '2026-11-05' },
+      accountIds: [ACCOUNT],
+      types: ['EXPENSE'],
+      categoryIds: [],
+    });
+  });
+
+  it('um dia do mês atual também leva o período, que não é o mês inteiro', () => {
+    expect(dayStatementHref({ date: '2026-12-13', accountIds: [] }, CURRENT)).toBe(
+      '/transacoes?de=2026-12-13&ate=2026-12-13&tipo=despesa',
     );
   });
 });
