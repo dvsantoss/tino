@@ -1,5 +1,6 @@
 'use client';
 
+import type { MonthKey } from '@repo/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -15,9 +16,11 @@ import { buildBudgetRows } from '@/domains/budgets/utils/budget-rows';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
 import { AccountFilterButton } from '@/domains/dashboard/components/AccountFilterButton';
 import { AccountFilterDialog } from '@/domains/dashboard/components/AccountFilterDialog';
+import { CategorySpending } from '@/domains/dashboard/components/CategorySpending';
 import { OverviewEmptyState } from '@/domains/dashboard/components/OverviewEmptyState';
 import { OverviewHero } from '@/domains/dashboard/components/OverviewHero';
 import { OverviewStats } from '@/domains/dashboard/components/OverviewStats';
+import { OverviewWidgets } from '@/domains/dashboard/components/OverviewWidgets';
 import { PeriodButton } from '@/domains/dashboard/components/PeriodButton';
 import { PeriodDialog } from '@/domains/dashboard/components/PeriodDialog';
 import { useOverview } from '@/domains/dashboard/hooks/useOverview';
@@ -35,7 +38,7 @@ import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 type OpenDialog = 'period' | 'accounts' | null;
 
 export function OverviewScreen() {
-  const { filters, chart, setFilters, setChart } = useOverviewFilters();
+  const { filters, chart, currentMonth, setFilters, setChart } = useOverviewFilters();
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const overview = useOverview(filters);
@@ -105,6 +108,7 @@ export function OverviewScreen() {
           trends={trends}
           chart={chart}
           onChartChange={setChart}
+          currentMonth={currentMonth}
           isDesktop={isDesktop}
         />
       )}
@@ -138,6 +142,7 @@ function OverviewContent({
   trends,
   chart,
   onChartChange,
+  currentMonth,
   isDesktop,
 }: {
   overview: DashboardOverview;
@@ -145,6 +150,7 @@ function OverviewContent({
   trends: UseQueryResult<DashboardTrends>;
   chart: TrendChartType;
   onChartChange: (chart: TrendChartType) => void;
+  currentMonth: MonthKey;
   isDesktop: boolean;
 }) {
   if (overview.accountIds.length === 0 && !overview.filtered) {
@@ -162,7 +168,18 @@ function OverviewContent({
         isDesktop={isDesktop}
       />
       {overview.hasTransactions ? (
-        <OverviewStats overview={overview} summary={summary} isDesktop={isDesktop} />
+        <>
+          <OverviewStats overview={overview} summary={summary} isDesktop={isDesktop} />
+          <OverviewWidgets isDesktop={isDesktop}>
+            <CategorySpending
+              query={trends}
+              month={overview.month}
+              accountIds={overview.filtered ? overview.accountIds : []}
+              currentMonth={currentMonth}
+              isDesktop={isDesktop}
+            />
+          </OverviewWidgets>
+        </>
       ) : (
         <OverviewEmptyState kind="no-transactions" />
       )}
