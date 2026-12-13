@@ -17,6 +17,7 @@ import { useCategories } from '@/domains/categories/hooks/useCategories';
 import { AccountFilterButton } from '@/domains/dashboard/components/AccountFilterButton';
 import { AccountFilterDialog } from '@/domains/dashboard/components/AccountFilterDialog';
 import { CategorySpending } from '@/domains/dashboard/components/CategorySpending';
+import { MoneyFlow } from '@/domains/dashboard/components/MoneyFlow';
 import { OverviewEmptyState } from '@/domains/dashboard/components/OverviewEmptyState';
 import { OverviewHero } from '@/domains/dashboard/components/OverviewHero';
 import { OverviewStats } from '@/domains/dashboard/components/OverviewStats';
@@ -25,11 +26,13 @@ import { PeriodButton } from '@/domains/dashboard/components/PeriodButton';
 import { PeriodDialog } from '@/domains/dashboard/components/PeriodDialog';
 import { SpendingCalendar } from '@/domains/dashboard/components/SpendingCalendar';
 import { useDailySpending } from '@/domains/dashboard/hooks/useDailySpending';
+import { useMoneyFlow } from '@/domains/dashboard/hooks/useMoneyFlow';
 import { useOverview } from '@/domains/dashboard/hooks/useOverview';
 import { useOverviewFilters } from '@/domains/dashboard/hooks/useOverviewFilters';
 import { useTrends } from '@/domains/dashboard/hooks/useTrends';
 import type {
   DashboardDaily,
+  DashboardFlow,
   DashboardOverview,
   DashboardTrends,
 } from '@/domains/dashboard/services/dashboard';
@@ -57,6 +60,7 @@ export function OverviewScreen() {
   // Em paralelo, mas fora da espera da tela: o gráfico tem carregando e erro próprios
   const trends = useTrends(filters);
   const daily = useDailySpending(filters);
+  const flow = useMoneyFlow(filters, isDesktop);
 
   const summary =
     categories.isSuccess && budgets.isSuccess && progress.isSuccess
@@ -114,6 +118,7 @@ export function OverviewScreen() {
           summary={summary}
           trends={trends}
           daily={daily}
+          flow={flow}
           chart={chart}
           onChartChange={setChart}
           currentMonth={currentMonth}
@@ -149,6 +154,7 @@ function OverviewContent({
   summary,
   trends,
   daily,
+  flow,
   chart,
   onChartChange,
   currentMonth,
@@ -158,6 +164,7 @@ function OverviewContent({
   summary: ProgressSummary;
   trends: UseQueryResult<DashboardTrends>;
   daily: UseQueryResult<DashboardDaily>;
+  flow: UseQueryResult<DashboardFlow>;
   chart: TrendChartType;
   onChartChange: (chart: TrendChartType) => void;
   currentMonth: MonthKey;
@@ -194,6 +201,14 @@ function OverviewContent({
               currentMonth={currentMonth}
               isDesktop={isDesktop}
             />
+            {isDesktop && (
+              <MoneyFlow
+                query={flow}
+                month={overview.month}
+                accountIds={overview.filtered ? overview.accountIds : []}
+                currentMonth={currentMonth}
+              />
+            )}
           </OverviewWidgets>
         </>
       ) : (

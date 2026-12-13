@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverviewScreen } from '@/domains/dashboard/components/OverviewScreen';
 import type {
   DashboardDaily,
+  DashboardFlow,
   DashboardOverview,
   DashboardTrends,
 } from '@/domains/dashboard/services/dashboard';
@@ -22,6 +23,7 @@ const dashboardService = vi.hoisted(() => ({
   getDashboardOverview: vi.fn(),
   getDashboardTrends: vi.fn(),
   getDashboardDaily: vi.fn(),
+  getDashboardFlow: vi.fn(),
 }));
 const accountsService = vi.hoisted(() => ({ listAccounts: vi.fn() }));
 const categoriesService = vi.hoisted(() => ({ listCategories: vi.fn() }));
@@ -90,6 +92,15 @@ function daily(): DashboardDaily {
   };
 }
 
+function flow(): DashboardFlow {
+  return {
+    month: '2026-11',
+    income: [{ id: 'salary', name: 'Salário', color: '#17794A', amount: 685000 }],
+    expenses: [{ id: 'food', name: 'Alimentação', color: '#E0A44A', amount: 431240 }],
+    subcategoryExpenses: [{ id: 'food', name: 'Alimentação', color: '#E0A44A', amount: 431240 }],
+  };
+}
+
 function trends(): DashboardTrends {
   return {
     month: '2026-11',
@@ -132,6 +143,7 @@ describe('OverviewScreen', () => {
     dashboardService.getDashboardOverview.mockResolvedValue(overview());
     dashboardService.getDashboardTrends.mockResolvedValue(trends());
     dashboardService.getDashboardDaily.mockResolvedValue(daily());
+    dashboardService.getDashboardFlow.mockResolvedValue(flow());
     accountsService.listAccounts.mockResolvedValue([CHECKING, WALLET, ARCHIVED]);
     categoriesService.listCategories.mockResolvedValue([FOOD]);
     budgetsService.getBudgets.mockImplementation((month: string) =>
@@ -505,5 +517,55 @@ describe('OverviewScreen', () => {
     renderScreen();
     expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Gastos por dia' })).toBeNull();
+  });
+
+  it('no desktop, o Sankey vem depois do calendário, com o mês e as contas da tela', async () => {
+    navigation.params = new URLSearchParams(`conta=${WALLET.id}`);
+    dashboardService.getDashboardOverview.mockResolvedValue(
+      overview({ accountIds: [WALLET.id], filtered: true }),
+    );
+    renderScreen();
+
+    const sankey = await screen.findByRole('region', { name: 'Para onde foi o dinheiro' });
+    expect(
+      screen.getByRole('region', { name: 'Gastos por dia' }).compareDocumentPosition(sankey) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(dashboardService.getDashboardFlow).toHaveBeenCalledWith({
+      month: '2026-11',
+      accountIds: [WALLET.id],
+    });
+    expect(await within(sankey).findByText('Sobrou · R$ 2.538')).toBeTruthy();
+  });
+
+  it('no celular, não mostra o Sankey nem chama a rota', async () => {
+    media.isDesktop = false;
+    renderScreen();
+
+    expect(await screen.findByRole('region', { name: 'Gastos por categoria' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Para onde foi o dinheiro' })).toBeNull();
+    expect(dashboardService.getDashboardFlow).not.toHaveBeenCalled();
+  });
+
+  it('lançar uma transação recarrega o Sankey', async () => {
+    const { queryClient } = renderScreen();
+    await screen.findByText('Sobrou · R$ 2.538');
+
+    await invalidateTransactionQueries(queryClient);
+
+    await waitFor(() => expect(dashboardService.getDashboardFlow).toHaveBeenCalledTimes(2));
+  });
+
+  it('nos estados vazios, não mostra o Sankey', async () => {
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ hasTransactions: false }));
+    renderScreen();
+    expect(await screen.findByText('Nenhuma transação ainda')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Para onde foi o dinheiro' })).toBeNull();
+
+    cleanup();
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ accountIds: [] }));
+    renderScreen();
+    expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Para onde foi o dinheiro' })).toBeNull();
   });
 });

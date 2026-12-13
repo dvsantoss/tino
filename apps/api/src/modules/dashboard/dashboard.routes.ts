@@ -1,6 +1,11 @@
 import { Router } from 'express';
 
-import { getDaily, getOverview, getTrends } from '@modules/dashboard/dashboard.controller.js';
+import {
+  getDaily,
+  getFlow,
+  getOverview,
+  getTrends,
+} from '@modules/dashboard/dashboard.controller.js';
 import { overviewQuerySchema } from '@modules/dashboard/dashboard.schema.js';
 import { authenticate } from '@shared/middlewares/authenticate.js';
 import { validate } from '@shared/middlewares/validate.js';
@@ -26,4 +31,11 @@ dashboardRouter.get(
   authenticate,
   validate({ query: overviewQuerySchema }),
   getDaily,
+);
+
+dashboardRouter.get(
+  '/dashboard/flow',
+  authenticate,
+  validate({ query: overviewQuerySchema }),
+  getFlow,
 );

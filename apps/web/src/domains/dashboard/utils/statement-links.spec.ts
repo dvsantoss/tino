@@ -4,6 +4,7 @@ import {
   categoryStatementHref,
   dayStatementHref,
   expensesStatementHref,
+  flowStatementHref,
 } from '@/domains/dashboard/utils/statement-links';
 import { parseStatementFilters } from '@/domains/transactions/utils/statement-filters';
 
@@ -76,5 +77,39 @@ describe('dayStatementHref', () => {
     expect(dayStatementHref({ date: '2026-12-13', accountIds: [] }, CURRENT)).toBe(
       '/transacoes?de=2026-12-13&ate=2026-12-13&tipo=despesa',
     );
+  });
+});
+
+describe('flowStatementHref', () => {
+  const OTHER = '0197a0b2-0000-7000-8000-000000000003';
+  const scope = { month: '2026-11', accountIds: [ACCOUNT] };
+
+  it('categoria ou grupo filtra pelas categorias, com o mês e as contas', () => {
+    const { path, filters } = parse(
+      flowStatementHref(scope, { kind: 'group', categoryIds: [CATEGORY, OTHER] }, CURRENT),
+    );
+
+    expect(path).toBe('/transacoes');
+    expect(filters).toMatchObject({
+      period: { start: '2026-11-01', end: '2026-11-30' },
+      accountIds: [ACCOUNT],
+      categoryIds: [CATEGORY, OTHER],
+      types: [],
+    });
+  });
+
+  it('"Entradas" abre só as receitas', () => {
+    expect(parse(flowStatementHref(scope, null, CURRENT)).filters).toMatchObject({
+      categoryIds: [],
+      types: ['INCOME'],
+    });
+  });
+
+  it('"Sobrou" e "Do saldo" abrem receitas e despesas', () => {
+    for (const kind of ['leftover', 'from-balance'] as const) {
+      expect(
+        parse(flowStatementHref(scope, { kind, categoryIds: [] }, CURRENT)).filters,
+      ).toMatchObject({ categoryIds: [], types: ['EXPENSE', 'INCOME'] });
+    }
   });
 });

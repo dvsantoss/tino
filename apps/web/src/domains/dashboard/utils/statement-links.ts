@@ -6,6 +6,7 @@ import {
   type Period,
 } from '@repo/shared';
 
+import type { FlowNode } from '@/domains/dashboard/utils/money-flow';
 import {
   defaultFilters,
   serializeStatementFilters,
@@ -52,6 +53,21 @@ export function dayStatementHref(
   return statementHref({ period: { start: date, end: date }, accountIds }, currentMonth, {
     types: ['EXPENSE'],
   });
+}
+
+// Sankey: categoria ou grupo filtra pelas categorias; "Entradas", só receitas;
+// "Sobrou" e "Do saldo", receitas e despesas (a conta que dá o valor)
+export function flowStatementHref(
+  scope: StatementScope,
+  node: Pick<FlowNode, 'kind' | 'categoryIds'> | null,
+  currentMonth: Period,
+): string {
+  const patch: Partial<StatementFilters> = !node
+    ? { types: ['INCOME'] }
+    : node.kind === 'leftover' || node.kind === 'from-balance'
+      ? { types: ['EXPENSE', 'INCOME'] }
+      : { categoryIds: node.categoryIds };
+  return statementHref(monthScope(scope), currentMonth, patch);
 }
 
 function monthScope({ month, accountIds }: StatementScope) {

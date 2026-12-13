@@ -87,3 +87,27 @@ export async function getDashboardDaily({
   });
   return data;
 }
+
+// Valor em centavos, sempre positivo
+export type FlowItem = { id: string; name: string; color: string; amount: number };
+
+export type DashboardFlow = {
+  month: MonthKey;
+  // Receitas por categoria principal, do maior para o menor
+  income: FlowItem[];
+  // Despesas por categoria principal, do maior para o menor
+  expenses: FlowItem[];
+  // Despesas por subcategoria; a lançada direto na principal fica no item da principal
+  subcategoryExpenses: FlowItem[];
+};
+
+export async function getDashboardFlow({
+  month,
+  accountIds,
+}: OverviewFilters): Promise<DashboardFlow> {
+  const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
+  const { data } = await api.get<DashboardFlow>('/dashboard/flow', {
+    params: { month, accounts },
+  });
+  return data;
+}

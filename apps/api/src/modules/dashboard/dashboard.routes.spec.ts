@@ -200,3 +200,63 @@ describe('GET /dashboard/daily', () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe('GET /dashboard/flow', () => {
+  const flowEmail = `dashboard-flow-${crypto.randomUUID()}@test.local`;
+  let server: TestServer;
+  let userId: string;
+  let accountId: string;
+
+  beforeAll(async () => {
+    server = await startTestServer();
+  });
+
+  beforeEach(async () => {
+    userId = (
+      await prisma.user.create({ data: { name: 'Ana', email: flowEmail, passwordHash: 'x' } })
+    ).id;
+    accountId = (
+      await prisma.account.create({ data: { userId, name: 'Corrente', type: 'CHECKING' } })
+    ).id;
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email: flowEmail } });
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  function request(path: string) {
+    return fetch(`${server.baseUrl}${path}`, { headers: { cookie: sessionCookie(userId) } });
+  }
+
+  it('devolve receitas e despesas do mês por categoria', async () => {
+    const response = await request(`/dashboard/flow?month=2026-11&accounts=${accountId}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      month: '2026-11',
+      income: [],
+      expenses: [],
+      subcategoryExpenses: [],
+    });
+  });
+
+  it('recusa mês inválido e conta malformada', async () => {
+    const badMonth = await request('/dashboard/flow?month=2026-13');
+    const badAccount = await request('/dashboard/flow?month=2026-11&accounts=abc');
+
+    expect(badMonth.status).toBe(400);
+    expect(await badMonth.json()).toEqual({ message: BUDGET_MESSAGES.monthInvalid });
+    expect(badAccount.status).toBe(400);
+    expect(await badAccount.json()).toEqual({ message: TRANSACTION_MESSAGES.filtersInvalid });
+  });
+
+  it('responde 401 sem sessão', async () => {
+    const response = await fetch(`${server.baseUrl}/dashboard/flow?month=2026-11`);
+
+    expect(response.status).toBe(401);
+  });
+});
