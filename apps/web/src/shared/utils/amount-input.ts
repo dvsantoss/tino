@@ -20,3 +20,11 @@ export function addToAmount(amount: string, cents: number): string {
   const current = toCents(amount) ?? 0;
   return digitsToAmount(String(Math.min(Math.max(current, 0) + cents, MAX_AMOUNT_CENTS)));
 }
+
+const LEADING_MINUS = /^\s*[-−]/;
+
+// Como o formatTypedAmount, mas o "−" do começo fica: saldo pode ser negativo
+export function formatTypedSignedAmount(text: string): string {
+  const amount = formatTypedAmount(text);
+  return LEADING_MINUS.test(text) ? `−${amount}` : amount;
+}

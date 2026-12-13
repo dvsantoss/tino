@@ -169,7 +169,8 @@ describe('AccountsScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Nova conta' }));
     await user.type(dialog().getByLabelText('Nome'), ' Carteira ');
     await user.selectOptions(dialog().getByLabelText('Tipo'), 'CASH');
-    await user.type(dialog().getByLabelText('Saldo inicial'), '340,25');
+    await user.type(dialog().getByLabelText('Saldo inicial'), '34025');
+    expect(dialog().getByLabelText<HTMLInputElement>('Saldo inicial').value).toBe('340,25');
     await user.click(dialog().getAllByRole('button', { name: 'Salvar' })[0]!);
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -181,12 +182,33 @@ describe('AccountsScreen', () => {
     expect(service.listAccounts).toHaveBeenCalledTimes(2);
   });
 
+  it('formata o saldo ao digitar e mantém o sinal de negativo', async () => {
+    service.createAccount.mockResolvedValue({ ...CHECKING, id: 'new', name: 'Especial' });
+    const user = renderScreen();
+    await screen.findByText('Conta corrente');
+
+    await user.click(screen.getByRole('button', { name: 'Nova conta' }));
+    await user.type(dialog().getByLabelText('Nome'), 'Especial');
+    const balance = dialog().getByLabelText<HTMLInputElement>('Saldo inicial');
+    await user.type(balance, '-150000');
+    expect(balance.value).toBe('−1.500,00');
+    await user.click(dialog().getAllByRole('button', { name: 'Salvar' })[0]!);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(service.createAccount.mock.calls[0]?.[0]).toEqual({
+      name: 'Especial',
+      type: 'CHECKING',
+      initialBalance: -150000,
+    });
+  });
+
   it('não envia o formulário inválido e mostra o erro no campo', async () => {
     const user = renderScreen();
     await screen.findByText('Conta corrente');
 
     await user.click(screen.getByRole('button', { name: 'Nova conta' }));
-    await user.type(dialog().getByLabelText('Saldo inicial'), 'abc');
+    // Letras nem entram; o sinal sozinho não é um valor
+    await user.type(dialog().getByLabelText('Saldo inicial'), '-');
     await user.click(dialog().getAllByRole('button', { name: 'Salvar' })[0]!);
 
     expect(dialog().getByText(ACCOUNT_MESSAGES.nameRequired)).toBeTruthy();

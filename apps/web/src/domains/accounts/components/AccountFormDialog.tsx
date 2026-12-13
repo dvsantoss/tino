@@ -23,6 +23,7 @@ import { Dialog } from '@/shared/components/Dialog';
 import { CloseIcon } from '@/shared/components/icons';
 import { Input } from '@/shared/components/Input';
 import { Select } from '@/shared/components/Select';
+import { formatTypedSignedAmount } from '@/shared/utils/amount-input';
 
 const SAVE_ERROR = 'Não foi possível salvar. Tente de novo.';
 const DELETE_ERROR = 'Não foi possível excluir. Tente de novo.';
@@ -192,7 +193,9 @@ function AccountForm({ target, titleId, onDone }: AccountFormProps) {
           placeholder="0,00"
           value={values.initialBalance}
           error={errors.initialBalance}
-          onChange={(event) => change('initialBalance', event.target.value)}
+          onChange={(event) =>
+            change('initialBalance', formatTypedSignedAmount(event.target.value))
+          }
         />
         {submitError && (
           <p role="alert" className="type-note text-alert">
