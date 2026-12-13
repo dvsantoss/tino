@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getNetWorthHistory } from '@modules/accounts/accounts.net-worth.js';
 import { prisma } from '@shared/database/prisma.js';
 
-import { getDashboardOverview } from './dashboard.overview.js';
+import { getDashboardOverview, overviewEndDate } from './dashboard.overview.js';
 
 const DAY = '2026-11-22';
 
@@ -227,5 +227,15 @@ describe('getDashboardOverview', () => {
 
     expect(result.accountIds).toEqual([]);
     expect(result.balance).toMatchObject({ start: 0, end: 0 });
+  });
+});
+
+describe('overviewEndDate', () => {
+  it.each([
+    ['2026-10', '2026-10-31'],
+    ['2026-11', DAY],
+    ['2026-12', DAY],
+  ])('em %s, com hoje em 22/11, vai até %s', (month, expected) => {
+    expect(overviewEndDate(month, DAY)).toBe(expected);
   });
 });

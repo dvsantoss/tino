@@ -7,6 +7,7 @@ import {
   toDbDate,
   today,
   toMonthKey,
+  type AccountType,
   type IsoDate,
   type MonthKey,
 } from '@repo/shared';
@@ -32,7 +33,20 @@ export type DashboardOverview = {
 
 const HISTORY_MONTHS = 6;
 
-export type OverviewAccounts = { accountIds: string[]; filtered: boolean; initialBalance: number };
+export type OverviewAccount = {
+  id: string;
+  name: string;
+  type: AccountType;
+  initialBalance: number;
+};
+
+export type OverviewAccounts = {
+  accountIds: string[];
+  filtered: boolean;
+  initialBalance: number;
+  // As contas resolvidas, na ordem de criação
+  accounts: OverviewAccount[];
+};
 
 // Contas ativas do usuário; conta de outro usuário, arquivada ou inexistente fica de fora; se nada sobrar, valem todas
 export async function resolveOverviewAccounts(
@@ -41,7 +55,8 @@ export async function resolveOverviewAccounts(
 ): Promise<OverviewAccounts> {
   const active = await prisma.account.findMany({
     where: { userId, archivedAt: null },
-    select: { id: true, initialBalance: true },
+    select: { id: true, name: true, type: true, initialBalance: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   const chosen = accounts ? active.filter((account) => accounts.includes(account.id)) : [];
   const filtered = chosen.length > 0;
@@ -50,7 +65,14 @@ export async function resolveOverviewAccounts(
     accountIds: included.map((account) => account.id),
     filtered,
     initialBalance: included.reduce((total, account) => total + account.initialBalance, 0),
+    accounts: included,
   };
+}
+
+// Data do saldo do mês: hoje no mês corrente ou futuro (transação futura não entra), o último dia no passado
+export function overviewEndDate(month: MonthKey, day: IsoDate): IsoDate {
+  const last = monthEnd(monthKeyToDate(month));
+  return last < day ? last : day;
 }
 
 // Saldo das contas na data: saldo inicial + todas as transações até o dia, inclusive transferências
@@ -113,9 +135,7 @@ export async function getDashboardOverview(
   const { accountIds, filtered, initialBalance } = await resolveOverviewAccounts(userId, accounts);
 
   const start = monthKeyToDate(month);
-  const last = monthEnd(start);
-  // Mês corrente ou futuro termina hoje: transação futura não entra no saldo
-  const endDate = last < day ? last : day;
+  const endDate = overviewEndDate(month, day);
 
   const [startBalance, endBalance, flows, anyTransaction] = await Promise.all([
     balanceAt(userId, accountIds, initialBalance, addDays(start, -1)),
