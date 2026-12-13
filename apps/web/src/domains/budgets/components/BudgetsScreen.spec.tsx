@@ -284,6 +284,22 @@ describe('BudgetsScreen', () => {
     expect(dialog().getByLabelText<HTMLInputElement>('Lazer').value).toBe('0,10');
   });
 
+  // Dentro da lista rolável, a pergunta ficava fora da vista e o modal parecia não fechar
+  it('a pergunta de descartar fica fora da lista rolável e "Descartar" fecha', async () => {
+    const user = renderScreen();
+
+    await openEditForm(user);
+    await user.type(dialog().getByLabelText('Lazer'), '10');
+    await user.click(dialog().getByRole('button', { name: 'Fechar' }));
+
+    const scrollArea = dialog().getByRole('list').parentElement!;
+    const question = dialog().getByRole('group', { name: 'Descartar as alterações?' });
+    expect(scrollArea.contains(question)).toBe(false);
+
+    await user.click(dialog().getByRole('button', { name: 'Descartar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('troca de mês pela URL', async () => {
     const user = renderScreen();
 

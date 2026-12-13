@@ -255,19 +255,24 @@ function BudgetForm({
             {submitError}
           </p>
         )}
-
-        {confirmingDiscard && (
-          <div role="group" aria-label={MESSAGES.confirmDiscard} className="flex flex-col gap-2.5">
-            <p className="type-body">{MESSAGES.confirmDiscard}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setConfirmingDiscard(false)}>Continuar editando</Button>
-              <Button variant="primary" onClick={onClose}>
-                Descartar
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Fora da área rolável, para a pergunta nunca ficar escondida no fim da lista */}
+      {confirmingDiscard && (
+        <div
+          role="group"
+          aria-label={MESSAGES.confirmDiscard}
+          className="flex flex-col gap-2.5 border-t border-line px-5 py-4 md:px-6"
+        >
+          <p className="type-body">{MESSAGES.confirmDiscard}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setConfirmingDiscard(false)}>Continuar editando</Button>
+            <Button variant="primary" onClick={onClose}>
+              Descartar
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-6 py-4 max-md:hidden">
         <span className="type-note text-muted">
