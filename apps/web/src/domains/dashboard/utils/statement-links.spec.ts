@@ -5,6 +5,8 @@ import {
   dayStatementHref,
   expensesStatementHref,
   flowStatementHref,
+  monthStatementHref,
+  transactionDetailHref,
 } from '@/domains/dashboard/utils/statement-links';
 import { parseStatementFilters } from '@/domains/transactions/utils/statement-filters';
 
@@ -111,5 +113,37 @@ describe('flowStatementHref', () => {
         parse(flowStatementHref(scope, { kind, categoryIds: [] }, CURRENT)).filters,
       ).toMatchObject({ categoryIds: [], types: ['EXPENSE', 'INCOME'] });
     }
+  });
+});
+
+describe('monthStatementHref', () => {
+  it('leva o mês e as contas da visão geral, sem outro filtro', () => {
+    const href = monthStatementHref({ month: '2026-11', accountIds: [ACCOUNT] }, CURRENT);
+
+    expect(href).toBe(`/transacoes?de=2026-11-01&ate=2026-11-30&conta=${ACCOUNT}`);
+  });
+
+  it('no mês atual e sem contas, é o extrato limpo', () => {
+    expect(monthStatementHref({ month: '2026-12', accountIds: [] }, CURRENT)).toBe('/transacoes');
+  });
+});
+
+describe('transactionDetailHref', () => {
+  it('leva o extrato do mês com o detalhe aberto', () => {
+    const href = transactionDetailHref(
+      { month: '2026-11', accountIds: [], transactionId: CATEGORY },
+      CURRENT,
+    );
+
+    expect(href).toBe(`/transacoes?de=2026-11-01&ate=2026-11-30&transacao=${CATEGORY}`);
+  });
+
+  it('no mês atual, só o detalhe', () => {
+    const href = transactionDetailHref(
+      { month: '2026-12', accountIds: [ACCOUNT], transactionId: CATEGORY },
+      CURRENT,
+    );
+
+    expect(href).toBe(`/transacoes?conta=${ACCOUNT}&transacao=${CATEGORY}`);
   });
 });

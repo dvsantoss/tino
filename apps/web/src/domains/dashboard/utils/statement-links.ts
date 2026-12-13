@@ -21,6 +21,7 @@ function statementHref(
   { period, accountIds }: { period: Period; accountIds: string[] },
   currentMonth: Period,
   patch: Partial<StatementFilters>,
+  detailId: string | null = null,
 ): string {
   const filters: StatementFilters = {
     ...defaultFilters(currentMonth),
@@ -28,7 +29,7 @@ function statementHref(
     accountIds,
     ...patch,
   };
-  const query = serializeStatementFilters(filters, currentMonth);
+  const query = serializeStatementFilters(filters, currentMonth, detailId);
   return query ? `${STATEMENT_PATH}?${query}` : STATEMENT_PATH;
 }
 
@@ -68,6 +69,19 @@ export function flowStatementHref(
       ? { types: ['EXPENSE', 'INCOME'] }
       : { categoryIds: node.categoryIds };
   return statementHref(monthScope(scope), currentMonth, patch);
+}
+
+// "Ver extrato →": o mês e as contas da visão geral, sem outro filtro
+export function monthStatementHref(scope: StatementScope, currentMonth: Period): string {
+  return statementHref(monthScope(scope), currentMonth, {});
+}
+
+// O mesmo extrato, com o detalhe da transação aberto
+export function transactionDetailHref(
+  scope: StatementScope & { transactionId: string },
+  currentMonth: Period,
+): string {
+  return statementHref(monthScope(scope), currentMonth, {}, scope.transactionId);
 }
 
 function monthScope({ month, accountIds }: StatementScope) {
