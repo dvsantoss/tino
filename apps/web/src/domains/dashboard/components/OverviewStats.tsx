@@ -9,7 +9,7 @@ import {
   type ComparisonTone,
   type FlowKind,
 } from '@/domains/dashboard/utils/month-comparison';
-import { formatPercent } from '@/domains/dashboard/utils/percent';
+import { formatPercent } from '@/shared/utils/percent';
 import { averageSavingsRate, savingsRate } from '@/domains/dashboard/utils/savings-rate';
 import { Money } from '@/shared/components/Money';
 import { cn } from '@/shared/utils/cn';

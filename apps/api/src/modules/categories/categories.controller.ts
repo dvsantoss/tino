@@ -6,6 +6,7 @@ import {
   type CreateCategoryInput,
   type UpdateCategoryInput,
 } from '@modules/categories/categories.schema.js';
+import { getCategoryDetail } from '@modules/categories/categories.detail.js';
 import {
   createCategory,
   deleteCategory,
@@ -19,6 +20,10 @@ type CategoryRequest<Body = unknown> = Request<CategoryParams, unknown, Body>;
 
 export async function getCategories(req: Request, res: Response) {
   res.status(200).json(await listCategories(req.userId));
+}
+
+export async function getDetail(req: CategoryRequest, res: Response) {
+  res.status(200).json(await getCategoryDetail(req.userId, req.params.id));
 }
 
 export async function postCategory(

@@ -4,7 +4,7 @@ import type { ProgressPhase } from '@/domains/budgets/utils/budget-progress';
 import type { DashboardOverview } from '@/domains/dashboard/services/dashboard';
 import { balanceVariation } from '@/domains/dashboard/utils/balance-variation';
 import { accountCountLabel } from '@/domains/dashboard/utils/overview-labels';
-import { formatPercent } from '@/domains/dashboard/utils/percent';
+import { formatPercent } from '@/shared/utils/percent';
 import { Money } from '@/shared/components/Money';
 
 type BalanceHeroProps = {

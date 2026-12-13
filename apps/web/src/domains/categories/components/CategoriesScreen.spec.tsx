@@ -14,6 +14,7 @@ const service = vi.hoisted(() => ({
   createCategory: vi.fn(),
   updateCategory: vi.fn(),
   deleteCategory: vi.fn(),
+  getCategoryDetail: vi.fn(),
 }));
 
 vi.mock('@/domains/categories/services/categories', () => service);
@@ -102,6 +103,18 @@ describe('CategoriesScreen', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service.listCategories.mockResolvedValue(ALL);
+    // O painel completo tem os próprios testes; aqui basta um detalhe vazio
+    service.getCategoryDetail.mockImplementation((id: string) =>
+      Promise.resolve({
+        id,
+        month: '2026-11-01',
+        months: [],
+        typeMonthTotal: 0,
+        budget: null,
+        subcategories: [],
+        places: [],
+      }),
+    );
   });
 
   it('avisa enquanto carrega', () => {
