@@ -2,6 +2,11 @@ import type { MonthKey } from '@repo/shared';
 
 import { parseBudgetMonth, serializeBudgetMonth } from '@/domains/budgets/utils/budget-month';
 import type { OverviewFilters } from '@/domains/dashboard/services/dashboard';
+import {
+  DEFAULT_TREND_CHART,
+  serializeTrendChart,
+  type TrendChartType,
+} from '@/domains/dashboard/utils/trend-chart-type';
 
 // Mesmo nome do filtro de conta do extrato (/transacoes?conta=a,b)
 export const OVERVIEW_ACCOUNTS_PARAM = 'conta';
@@ -22,12 +27,14 @@ export function parseOverviewFilters(
   };
 }
 
-// O mês atual e "todas as contas" são o padrão e não aparecem na URL
+// O mês atual, "todas as contas" e "Receitas × despesas" são o padrão e não aparecem na URL
 export function serializeOverviewFilters(
   { month, accountIds }: OverviewFilters,
   currentMonth: MonthKey,
+  chart: TrendChartType = DEFAULT_TREND_CHART,
 ): string {
   const parts = [serializeBudgetMonth(month, currentMonth)];
   if (accountIds.length > 0) parts.push(`${OVERVIEW_ACCOUNTS_PARAM}=${accountIds.join(',')}`);
+  parts.push(serializeTrendChart(chart));
   return parts.filter(Boolean).join('&');
 }

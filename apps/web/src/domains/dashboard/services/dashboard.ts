@@ -30,3 +30,35 @@ export async function getDashboardOverview({
   });
   return data;
 }
+
+export type TrendMonth = {
+  month: MonthKey;
+  income: number;
+  expense: number;
+  // Saldo no último dia do mês (no mês atual, hoje); null depois de hoje
+  balance: number | null;
+};
+
+export type TrendCategory = { id: string; name: string; color: string };
+
+export type DashboardTrends = {
+  month: MonthKey;
+  today: IsoDate;
+  // Sempre 12: o mês da tela e os 11 anteriores, do mais antigo ao mais recente
+  months: TrendMonth[];
+  // Categorias principais de despesa com valor na janela
+  categories: TrendCategory[];
+  // Despesa de cada categoria principal em cada mês, sem linhas zeradas
+  expenses: { month: MonthKey; categoryId: string; amount: number }[];
+};
+
+export async function getDashboardTrends({
+  month,
+  accountIds,
+}: OverviewFilters): Promise<DashboardTrends> {
+  const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
+  const { data } = await api.get<DashboardTrends>('/dashboard/trends', {
+    params: { month, accounts },
+  });
+  return data;
+}

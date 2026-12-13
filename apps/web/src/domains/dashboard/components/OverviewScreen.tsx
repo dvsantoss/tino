@@ -1,5 +1,6 @@
 'use client';
 
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
@@ -14,14 +15,16 @@ import { buildBudgetRows } from '@/domains/budgets/utils/budget-rows';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
 import { AccountFilterButton } from '@/domains/dashboard/components/AccountFilterButton';
 import { AccountFilterDialog } from '@/domains/dashboard/components/AccountFilterDialog';
-import { BalanceHero } from '@/domains/dashboard/components/BalanceHero';
 import { OverviewEmptyState } from '@/domains/dashboard/components/OverviewEmptyState';
+import { OverviewHero } from '@/domains/dashboard/components/OverviewHero';
 import { OverviewStats } from '@/domains/dashboard/components/OverviewStats';
 import { PeriodButton } from '@/domains/dashboard/components/PeriodButton';
 import { PeriodDialog } from '@/domains/dashboard/components/PeriodDialog';
 import { useOverview } from '@/domains/dashboard/hooks/useOverview';
 import { useOverviewFilters } from '@/domains/dashboard/hooks/useOverviewFilters';
-import type { DashboardOverview } from '@/domains/dashboard/services/dashboard';
+import { useTrends } from '@/domains/dashboard/hooks/useTrends';
+import type { DashboardOverview, DashboardTrends } from '@/domains/dashboard/services/dashboard';
+import type { TrendChartType } from '@/domains/dashboard/utils/trend-chart-type';
 import { accountFilterLabel } from '@/domains/dashboard/utils/overview-labels';
 import { NewTransactionButton } from '@/domains/transactions/components/NewTransactionButton';
 import { activeAccountsInOrder } from '@/domains/transactions/utils/default-account';
@@ -32,7 +35,7 @@ import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 type OpenDialog = 'period' | 'accounts' | null;
 
 export function OverviewScreen() {
-  const { filters, setFilters } = useOverviewFilters();
+  const { filters, chart, setFilters, setChart } = useOverviewFilters();
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const overview = useOverview(filters);
@@ -42,6 +45,8 @@ export function OverviewScreen() {
   const budgets = useBudgets(filters.month);
   const progress = useBudgetProgress(filters.month);
   const queries = [overview, accounts, categories, budgets, progress];
+  // Em paralelo, mas fora da espera da tela: o gráfico tem carregando e erro próprios
+  const trends = useTrends(filters);
 
   const summary =
     categories.isSuccess && budgets.isSuccess && progress.isSuccess
@@ -94,7 +99,14 @@ export function OverviewScreen() {
       )}
 
       {queries.every((query) => query.isSuccess) && overview.data && summary && (
-        <OverviewContent overview={overview.data} summary={summary} isDesktop={isDesktop} />
+        <OverviewContent
+          overview={overview.data}
+          summary={summary}
+          trends={trends}
+          chart={chart}
+          onChartChange={setChart}
+          isDesktop={isDesktop}
+        />
       )}
 
       <PeriodDialog
@@ -123,10 +135,16 @@ export function OverviewScreen() {
 function OverviewContent({
   overview,
   summary,
+  trends,
+  chart,
+  onChartChange,
   isDesktop,
 }: {
   overview: DashboardOverview;
   summary: ProgressSummary;
+  trends: UseQueryResult<DashboardTrends>;
+  chart: TrendChartType;
+  onChartChange: (chart: TrendChartType) => void;
   isDesktop: boolean;
 }) {
   if (overview.accountIds.length === 0 && !overview.filtered) {
@@ -135,7 +153,14 @@ function OverviewContent({
 
   return (
     <>
-      <BalanceHero overview={overview} phase={progressPhase(overview.month, overview.today)} />
+      <OverviewHero
+        overview={overview}
+        phase={progressPhase(overview.month, overview.today)}
+        trends={trends}
+        chart={chart}
+        onChartChange={onChartChange}
+        isDesktop={isDesktop}
+      />
       {overview.hasTransactions ? (
         <OverviewStats overview={overview} summary={summary} isDesktop={isDesktop} />
       ) : (

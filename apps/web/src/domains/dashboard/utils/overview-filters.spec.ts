@@ -37,3 +37,14 @@ describe('filtros da visão geral na URL', () => {
     );
   });
 });
+
+describe('tipo de gráfico na URL', () => {
+  it('escreve o tipo depois do mês e das contas, sem o padrão', () => {
+    expect(
+      serializeOverviewFilters({ month: '2026-10', accountIds: [ID_A] }, '2026-11', 'balance'),
+    ).toBe(`mes=2026-10&conta=${ID_A}&grafico=saldo`);
+    expect(
+      serializeOverviewFilters({ month: '2026-11', accountIds: [] }, '2026-11', 'income-expense'),
+    ).toBe('');
+  });
+});

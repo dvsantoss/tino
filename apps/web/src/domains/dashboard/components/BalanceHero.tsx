@@ -19,7 +19,8 @@ export function BalanceHero({ overview, phase }: BalanceHeroProps) {
   return (
     <section
       aria-label="Saldo"
-      className="flex flex-col gap-1.5 px-5 pt-6 pb-2 md:px-8 md:pt-8 md:pb-7"
+      // No desktop, o espaçamento é do OverviewHero, que põe o gráfico ao lado
+      className="flex flex-col gap-1.5 max-md:px-5 max-md:pt-6 max-md:pb-2"
     >
       <h2 className="type-label">Saldo total · {accountCountLabel(overview.accountIds.length)}</h2>
       <p className="flex items-baseline gap-1.5 md:gap-2">
