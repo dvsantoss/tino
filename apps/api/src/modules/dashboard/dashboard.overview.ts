@@ -1,0 +1,127 @@
+import {
+  addDays,
+  fromDbDate,
+  monthEnd,
+  monthKeyToDate,
+  shiftMonthKey,
+  toDbDate,
+  today,
+  toMonthKey,
+  type IsoDate,
+  type MonthKey,
+} from '@repo/shared';
+
+import { prisma } from '@shared/database/prisma.js';
+
+// Contas ausentes ou vazias = todas as contas
+export type OverviewFilters = { month: MonthKey; accounts?: string[] };
+
+export type MonthFlow = { month: MonthKey; income: number; expense: number };
+
+export type DashboardOverview = {
+  month: MonthKey;
+  today: IsoDate;
+  accountIds: string[];
+  filtered: boolean;
+  hasTransactions: boolean;
+  balance: { start: number; end: number; endDate: IsoDate };
+  income: number;
+  expense: number;
+  history: MonthFlow[];
+};
+
+const HISTORY_MONTHS = 6;
+
+// Saldo das contas na data: saldo inicial + todas as transações até o dia, inclusive transferências
+async function balanceAt(
+  userId: string,
+  accountIds: string[],
+  initialBalance: number,
+  date: IsoDate,
+): Promise<number> {
+  if (accountIds.length === 0) return 0;
+  const sum = await prisma.transaction.aggregate({
+    where: { userId, accountId: { in: accountIds }, date: { lte: toDbDate(date) } },
+    _sum: { amount: true },
+  });
+  return initialBalance + (sum._sum.amount ?? 0);
+}
+
+// Receitas e despesas por mês, do mais antigo dos 6 anteriores até o mês da tela
+async function monthlyFlows(
+  userId: string,
+  month: MonthKey,
+  accountIds: string[] | null,
+): Promise<Map<MonthKey, MonthFlow>> {
+  const first = shiftMonthKey(month, -HISTORY_MONTHS);
+  const groups = await prisma.transaction.groupBy({
+    by: ['date', 'type'],
+    where: {
+      userId,
+      type: { in: ['INCOME', 'EXPENSE'] },
+      ...(accountIds ? { accountId: { in: accountIds } } : {}),
+      date: {
+        gte: toDbDate(monthKeyToDate(first)),
+        lte: toDbDate(monthEnd(monthKeyToDate(month))),
+      },
+    },
+    _sum: { amount: true },
+  });
+
+  const flows = new Map<MonthKey, MonthFlow>();
+  for (let offset = -HISTORY_MONTHS; offset <= 0; offset++) {
+    const key = shiftMonthKey(month, offset);
+    flows.set(key, { month: key, income: 0, expense: 0 });
+  }
+  for (const { date, type, _sum } of groups) {
+    const flow = flows.get(toMonthKey(fromDbDate(date)))!;
+    const amount = _sum.amount ?? 0;
+    if (type === 'INCOME') flow.income += amount;
+    else flow.expense -= amount;
+  }
+  return flows;
+}
+
+export async function getDashboardOverview(
+  userId: string,
+  { month, accounts }: OverviewFilters,
+  day: IsoDate = today(),
+): Promise<DashboardOverview> {
+  const active = await prisma.account.findMany({
+    where: { userId, archivedAt: null },
+    select: { id: true, initialBalance: true },
+  });
+  // Conta de outro usuário, arquivada ou inexistente fica de fora; se nada sobrar, valem todas
+  const chosen = accounts ? active.filter((account) => accounts.includes(account.id)) : [];
+  const filtered = chosen.length > 0;
+  const included = filtered ? chosen : active;
+  const accountIds = included.map((account) => account.id);
+  const initialBalance = included.reduce((total, account) => total + account.initialBalance, 0);
+
+  const start = monthKeyToDate(month);
+  const last = monthEnd(start);
+  // Mês corrente ou futuro termina hoje: transação futura não entra no saldo
+  const endDate = last < day ? last : day;
+
+  const [startBalance, endBalance, flows, anyTransaction] = await Promise.all([
+    balanceAt(userId, accountIds, initialBalance, addDays(start, -1)),
+    balanceAt(userId, accountIds, initialBalance, endDate),
+    monthlyFlows(userId, month, filtered ? accountIds : null),
+    prisma.transaction.findFirst({ where: { userId }, select: { id: true } }),
+  ]);
+
+  const current = flows.get(month)!;
+  flows.delete(month);
+
+  return {
+    month,
+    today: day,
+    accountIds,
+    filtered,
+    hasTransactions: anyTransaction !== null,
+    balance: { start: startBalance, end: endBalance, endDate },
+    income: current.income,
+    expense: current.expense,
+    history: [...flows.values()],
+  };
+}

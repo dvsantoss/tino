@@ -7,10 +7,17 @@ import {
   updateAccount,
   type UpdateAccountPayload,
 } from '@/domains/accounts/services/accounts';
+import { DASHBOARD_QUERY_KEY } from '@/domains/dashboard/hooks/useOverview';
 
 function useInvalidateAccounts() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
+  // A visão geral mostra o saldo e a lista de contas
+  return () =>
+    Promise.all(
+      [ACCOUNTS_QUERY_KEY, DASHBOARD_QUERY_KEY].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
 }
 
 export function useCreateAccount() {

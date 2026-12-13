@@ -215,4 +215,33 @@ describe('isolamento entre usuários', () => {
       expect(body.daily).toEqual([expect.objectContaining({ amount: 1000 })]);
     }
   });
+
+  it('a visão geral soma só as contas e transações de cada um', async () => {
+    const month = today().slice(0, 7);
+
+    for (const [me, other] of [
+      [ana, bia],
+      [bia, ana],
+    ] as const) {
+      const response = await as(
+        me,
+        'GET',
+        `/dashboard/overview?month=${month}&accounts=${other.accountId}`,
+      );
+      const body = (await response.json()) as {
+        accountIds: string[];
+        filtered: boolean;
+        expense: number;
+        balance: { end: number };
+      };
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        accountIds: [me.accountId],
+        filtered: false,
+        expense: 1000,
+        balance: { end: -1000 },
+      });
+    }
+  });
 });
