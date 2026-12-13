@@ -149,6 +149,14 @@
   );
 }
 
+/* Contorno de Papel atrás das letras de um <text> no SVG: o texto fica legível sobre faixas coloridas */
+@utility svg-label-halo {
+  paint-order: stroke;
+  stroke: var(--color-paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: 2px solid var(--color-ink);
