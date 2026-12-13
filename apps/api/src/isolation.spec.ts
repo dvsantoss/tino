@@ -267,4 +267,30 @@ describe('isolamento entre usuários', () => {
       expect(JSON.stringify(body)).not.toContain(other.categoryId);
     }
   });
+
+  it('o calendário da visão geral soma só as contas e transações de cada um', async () => {
+    const month = today().slice(0, 7);
+
+    for (const [me, other] of [
+      [ana, bia],
+      [bia, ana],
+    ] as const) {
+      const response = await as(
+        me,
+        'GET',
+        `/dashboard/daily?month=${month}&accounts=${other.accountId}`,
+      );
+      const body = (await response.json()) as {
+        days: { date: string; amount: number }[];
+        peak: { amount: number; description: string } | null;
+      };
+
+      expect(response.status).toBe(200);
+      expect(body.days.find((day) => day.date === today())).toEqual({
+        date: today(),
+        amount: 1000,
+      });
+      expect(body.peak).toMatchObject({ amount: 1000, description: 'Feira' });
+    }
+  });
 });

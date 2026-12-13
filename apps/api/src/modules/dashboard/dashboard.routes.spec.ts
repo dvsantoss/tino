@@ -139,3 +139,64 @@ describe('GET /dashboard/trends', () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe('GET /dashboard/daily', () => {
+  const dailyEmail = `dashboard-daily-${crypto.randomUUID()}@test.local`;
+  let server: TestServer;
+  let userId: string;
+  let accountId: string;
+
+  beforeAll(async () => {
+    server = await startTestServer();
+  });
+
+  beforeEach(async () => {
+    userId = (
+      await prisma.user.create({ data: { name: 'Ana', email: dailyEmail, passwordHash: 'x' } })
+    ).id;
+    accountId = (
+      await prisma.account.create({
+        data: { userId, name: 'Corrente', type: 'CHECKING', initialBalance: 100000 },
+      })
+    ).id;
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email: dailyEmail } });
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  function request(path: string) {
+    return fetch(`${server.baseUrl}${path}`, { headers: { cookie: sessionCookie(userId) } });
+  }
+
+  it('devolve os dias do mês e o pico', async () => {
+    const month = toMonthKey(today());
+
+    const response = await request(`/dashboard/daily?month=${month}&accounts=${accountId}`);
+    const body = (await response.json()) as { days: { date: string; amount: number }[] };
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ month, today: today(), peak: null });
+    expect(body.days[0]).toEqual({ date: `${month}-01`, amount: 0 });
+  });
+
+  it('recusa mês inválido e conta malformada', async () => {
+    const badMonth = await request('/dashboard/daily?month=2026-13');
+    const badAccount = await request('/dashboard/daily?month=2026-11&accounts=abc');
+
+    expect(badMonth.status).toBe(400);
+    expect(await badMonth.json()).toEqual({ message: BUDGET_MESSAGES.monthInvalid });
+    expect(badAccount.status).toBe(400);
+    expect(await badAccount.json()).toEqual({ message: TRANSACTION_MESSAGES.filtersInvalid });
+  });
+
+  it('responde 401 sem sessão', async () => {
+    const response = await fetch(`${server.baseUrl}/dashboard/daily?month=2026-11`);
+
+    expect(response.status).toBe(401);
+  });
+});
