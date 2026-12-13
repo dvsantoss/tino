@@ -62,3 +62,10 @@ export function monthKeyToDate(month: MonthKey): IsoDate {
 export function shiftMonthKey(month: MonthKey, offset: number): MonthKey {
   return toMonthKey(addMonths(monthKeyToDate(month), offset));
 }
+
+// Último mês de uma janela de `size` meses que termina no mês atual, andando o mínimo para incluir o escolhido
+export function monthWindowEnd(selected: MonthKey, current: MonthKey, size: number): MonthKey {
+  if (selected > current) return selected;
+  const first = shiftMonthKey(current, 1 - size);
+  return selected < first ? shiftMonthKey(selected, size - 1) : current;
+}

@@ -8,6 +8,7 @@ import {
   monthPeriod,
   monthStart,
   previousMonth,
+  monthWindowEnd,
   shiftMonthKey,
   toMonthKey,
 } from './periods.ts';
@@ -83,5 +84,19 @@ describe.each(TIME_ZONES)('períodos com a máquina em %s', (timeZone) => {
     expect(shiftMonthKey('2026-12', 1)).toBe('2027-01');
     expect(shiftMonthKey('2026-01', -1)).toBe('2025-12');
     expect(shiftMonthKey('2026-12', 11)).toBe('2027-11');
+  });
+});
+
+describe('fim da janela de meses', () => {
+  it('termina no mês atual quando o escolhido está dentro dela', () => {
+    expect(monthWindowEnd('2026-11', '2026-11', 12)).toBe('2026-11');
+    expect(monthWindowEnd('2026-03', '2026-11', 12)).toBe('2026-11');
+    expect(monthWindowEnd('2025-12', '2026-11', 12)).toBe('2026-11');
+  });
+
+  it('anda o mínimo para incluir um mês futuro ou antigo demais', () => {
+    expect(monthWindowEnd('2027-02', '2026-11', 12)).toBe('2027-02');
+    expect(monthWindowEnd('2025-11', '2026-11', 12)).toBe('2026-10');
+    expect(monthWindowEnd('2026-03', '2026-11', 6)).toBe('2026-08');
   });
 });
