@@ -1,9 +1,11 @@
 import { Router } from 'express';
 
 import {
+  getAccounts,
   getDaily,
   getFlow,
   getOverview,
+  getRecent,
   getTrends,
 } from '@modules/dashboard/dashboard.controller.js';
 import { overviewQuerySchema } from '@modules/dashboard/dashboard.schema.js';
@@ -38,4 +40,18 @@ dashboardRouter.get(
   authenticate,
   validate({ query: overviewQuerySchema }),
   getFlow,
+);
+
+dashboardRouter.get(
+  '/dashboard/accounts',
+  authenticate,
+  validate({ query: overviewQuerySchema }),
+  getAccounts,
+);
+
+dashboardRouter.get(
+  '/dashboard/recent',
+  authenticate,
+  validate({ query: overviewQuerySchema }),
+  getRecent,
 );

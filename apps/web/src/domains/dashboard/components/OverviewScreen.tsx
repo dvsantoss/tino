@@ -14,6 +14,7 @@ import {
 } from '@/domains/budgets/utils/budget-progress';
 import { buildBudgetRows } from '@/domains/budgets/utils/budget-rows';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
+import { AccountBalances } from '@/domains/dashboard/components/AccountBalances';
 import { AccountFilterButton } from '@/domains/dashboard/components/AccountFilterButton';
 import { AccountFilterDialog } from '@/domains/dashboard/components/AccountFilterDialog';
 import { CategorySpending } from '@/domains/dashboard/components/CategorySpending';
@@ -24,16 +25,21 @@ import { OverviewStats } from '@/domains/dashboard/components/OverviewStats';
 import { OverviewWidgets } from '@/domains/dashboard/components/OverviewWidgets';
 import { PeriodButton } from '@/domains/dashboard/components/PeriodButton';
 import { PeriodDialog } from '@/domains/dashboard/components/PeriodDialog';
+import { RecentTransactions } from '@/domains/dashboard/components/RecentTransactions';
 import { SpendingCalendar } from '@/domains/dashboard/components/SpendingCalendar';
+import { useAccountBalances } from '@/domains/dashboard/hooks/useAccountBalances';
 import { useDailySpending } from '@/domains/dashboard/hooks/useDailySpending';
 import { useMoneyFlow } from '@/domains/dashboard/hooks/useMoneyFlow';
 import { useOverview } from '@/domains/dashboard/hooks/useOverview';
 import { useOverviewFilters } from '@/domains/dashboard/hooks/useOverviewFilters';
+import { useRecentTransactions } from '@/domains/dashboard/hooks/useRecentTransactions';
 import { useTrends } from '@/domains/dashboard/hooks/useTrends';
 import type {
+  DashboardAccounts,
   DashboardDaily,
   DashboardFlow,
   DashboardOverview,
+  DashboardRecent,
   DashboardTrends,
 } from '@/domains/dashboard/services/dashboard';
 import type { TrendChartType } from '@/domains/dashboard/utils/trend-chart-type';
@@ -61,6 +67,8 @@ export function OverviewScreen() {
   const trends = useTrends(filters);
   const daily = useDailySpending(filters);
   const flow = useMoneyFlow(filters, isDesktop);
+  const balances = useAccountBalances(filters);
+  const recent = useRecentTransactions(filters);
 
   const summary =
     categories.isSuccess && budgets.isSuccess && progress.isSuccess
@@ -119,6 +127,8 @@ export function OverviewScreen() {
           trends={trends}
           daily={daily}
           flow={flow}
+          balances={balances}
+          recent={recent}
           chart={chart}
           onChartChange={setChart}
           currentMonth={currentMonth}
@@ -155,6 +165,8 @@ function OverviewContent({
   trends,
   daily,
   flow,
+  balances,
+  recent,
   chart,
   onChartChange,
   currentMonth,
@@ -165,6 +177,8 @@ function OverviewContent({
   trends: UseQueryResult<DashboardTrends>;
   daily: UseQueryResult<DashboardDaily>;
   flow: UseQueryResult<DashboardFlow>;
+  balances: UseQueryResult<DashboardAccounts>;
+  recent: UseQueryResult<DashboardRecent>;
   chart: TrendChartType;
   onChartChange: (chart: TrendChartType) => void;
   currentMonth: MonthKey;
@@ -173,6 +187,18 @@ function OverviewContent({
   if (overview.accountIds.length === 0 && !overview.filtered) {
     return <OverviewEmptyState kind="no-accounts" />;
   }
+
+  const accountIds = overview.filtered ? overview.accountIds : [];
+  const accountBalances = <AccountBalances query={balances} isDesktop={isDesktop} />;
+  const recentTransactions = (
+    <RecentTransactions
+      query={recent}
+      month={overview.month}
+      accountIds={accountIds}
+      currentMonth={currentMonth}
+      isDesktop={isDesktop}
+    />
+  );
 
   return (
     <>
@@ -191,13 +217,13 @@ function OverviewContent({
             <CategorySpending
               query={trends}
               month={overview.month}
-              accountIds={overview.filtered ? overview.accountIds : []}
+              accountIds={accountIds}
               currentMonth={currentMonth}
               isDesktop={isDesktop}
             />
             <SpendingCalendar
               query={daily}
-              accountIds={overview.filtered ? overview.accountIds : []}
+              accountIds={accountIds}
               currentMonth={currentMonth}
               isDesktop={isDesktop}
             />
@@ -205,14 +231,21 @@ function OverviewContent({
               <MoneyFlow
                 query={flow}
                 month={overview.month}
-                accountIds={overview.filtered ? overview.accountIds : []}
+                accountIds={accountIds}
                 currentMonth={currentMonth}
               />
             )}
+            {/* Desktop: 1/3 + 2/3 na mesma linha; celular: as últimas fecham a tela */}
+            {accountBalances}
+            {recentTransactions}
           </OverviewWidgets>
         </>
       ) : (
-        <OverviewEmptyState kind="no-transactions" />
+        <>
+          <OverviewEmptyState kind="no-transactions" />
+          {/* Sem transações, os saldos iniciais já valem */}
+          <OverviewWidgets isDesktop={isDesktop}>{accountBalances}</OverviewWidgets>
+        </>
       )}
     </>
   );

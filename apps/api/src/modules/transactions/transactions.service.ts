@@ -1,4 +1,4 @@
-import type { Transaction as TransactionRecord } from '@repo/database';
+import type { Prisma, Transaction as TransactionRecord } from '@repo/database';
 import {
   ENTRY_TYPES,
   fromDbDate,
@@ -277,35 +277,47 @@ export async function listTransactions(
   userId: string,
   { offset, ...filters }: ListTransactionsInput,
 ): Promise<Page<TransactionListItem>> {
+  const items = await findStatementItems(
+    userId,
+    await buildStatementWhere(userId, filters),
+    pageQuery(offset, TRANSACTIONS_PAGE_SIZE),
+  );
+
+  return toPage(items, offset, TRANSACTIONS_PAGE_SIZE);
+}
+
+// Linhas do extrato na ordem dele, com a conta de destino de cada transferência
+export async function findStatementItems(
+  userId: string,
+  where: Prisma.TransactionWhereInput,
+  { skip, take }: { skip?: number; take: number },
+): Promise<TransactionListItem[]> {
   const rows = await prisma.transaction.findMany({
-    where: await buildStatementWhere(userId, filters),
+    where,
     orderBy: LIST_ORDER,
-    ...pageQuery(offset, TRANSACTIONS_PAGE_SIZE),
+    skip,
+    take,
     include: {
       account: { select: { id: true, name: true } },
       category: { select: { name: true, color: true, parent: { select: { name: true } } } },
     },
   });
 
-  const page = toPage(rows, offset, TRANSACTIONS_PAGE_SIZE);
-  const destinations = await findTransferDestinations(userId, page.items);
+  const destinations = await findTransferDestinations(userId, rows);
 
-  return {
-    nextOffset: page.nextOffset,
-    items: page.items.map((row) => ({
-      id: row.id,
-      type: row.type,
-      amount: row.type === 'TRANSFER' ? -row.amount : row.amount,
-      date: fromDbDate(row.date),
-      description: row.description,
-      note: row.note,
-      category: row.category
-        ? { label: categoryLabel(row.category), color: row.category.color }
-        : null,
-      account: row.account,
-      toAccount: row.transferId ? (destinations.get(row.transferId) ?? null) : null,
-    })),
-  };
+  return rows.map((row) => ({
+    id: row.id,
+    type: row.type,
+    amount: row.type === 'TRANSFER' ? -row.amount : row.amount,
+    date: fromDbDate(row.date),
+    description: row.description,
+    note: row.note,
+    category: row.category
+      ? { label: categoryLabel(row.category), color: row.category.color }
+      : null,
+    account: row.account,
+    toAccount: row.transferId ? (destinations.get(row.transferId) ?? null) : null,
+  }));
 }
 
 // Conta de destino de cada transferência da página, pela ponta de entrada

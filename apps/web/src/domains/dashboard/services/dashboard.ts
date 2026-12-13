@@ -1,5 +1,6 @@
-import type { IsoDate, MonthKey } from '@repo/shared';
+import type { AccountType, IsoDate, MonthKey } from '@repo/shared';
 
+import type { TransactionListItem } from '@/domains/transactions/services/transactions';
 import { api } from '@/shared/lib/api';
 
 export type MonthFlow = { month: MonthKey; income: number; expense: number };
@@ -107,6 +108,37 @@ export async function getDashboardFlow({
 }: OverviewFilters): Promise<DashboardFlow> {
   const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
   const { data } = await api.get<DashboardFlow>('/dashboard/flow', {
+    params: { month, accounts },
+  });
+  return data;
+}
+
+// Centavos, com sinal: o cartão com fatura fica negativo
+export type AccountBalance = { id: string; name: string; type: AccountType; balance: number };
+
+// Saldo de cada conta ativa na data do saldo total, na ordem de criação
+export type DashboardAccounts = { month: MonthKey; endDate: IsoDate; accounts: AccountBalance[] };
+
+// As últimas transações do mês até hoje, na ordem do extrato
+export type DashboardRecent = { month: MonthKey; today: IsoDate; items: TransactionListItem[] };
+
+export async function getDashboardAccounts({
+  month,
+  accountIds,
+}: OverviewFilters): Promise<DashboardAccounts> {
+  const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
+  const { data } = await api.get<DashboardAccounts>('/dashboard/accounts', {
+    params: { month, accounts },
+  });
+  return data;
+}
+
+export async function getDashboardRecent({
+  month,
+  accountIds,
+}: OverviewFilters): Promise<DashboardRecent> {
+  const accounts = accountIds.length > 0 ? accountIds.join(',') : undefined;
+  const { data } = await api.get<DashboardRecent>('/dashboard/recent', {
     params: { month, accounts },
   });
   return data;

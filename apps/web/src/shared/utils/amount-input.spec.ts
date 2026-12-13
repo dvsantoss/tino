@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { addToAmount, digitsToAmount, formatTypedAmount } from '@/shared/utils/amount-input';
+import {
+  addToAmount,
+  digitsToAmount,
+  formatTypedAmount,
+  formatTypedSignedAmount,
+} from '@/shared/utils/amount-input';
 
 describe('amount-input', () => {
   it('formata centavos soltos e milhares', () => {
@@ -30,5 +35,15 @@ describe('amount-input', () => {
     expect(addToAmount('10,00', 1000)).toBe('20,00');
     expect(addToAmount('1.234,56', 1000)).toBe('1.244,56');
     expect(addToAmount('9.999.995,00', 1000)).toBe('9.999.999,99');
+  });
+
+  it('com sinal, mantém o "−" do começo e formata o resto', () => {
+    expect(formatTypedSignedAmount('-')).toBe('−');
+    expect(formatTypedSignedAmount('−5')).toBe('−0,05');
+    expect(formatTypedSignedAmount('-1.234,567')).toBe('−12.345,67');
+    expect(formatTypedSignedAmount('−1.284,90')).toBe('−1.284,90');
+    expect(formatTypedSignedAmount('1.284,90')).toBe('1.284,90');
+    expect(formatTypedSignedAmount('12-3')).toBe('1,23');
+    expect(formatTypedSignedAmount('')).toBe('');
   });
 });

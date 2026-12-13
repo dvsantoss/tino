@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OverviewScreen } from '@/domains/dashboard/components/OverviewScreen';
 import type {
+  DashboardAccounts,
   DashboardDaily,
   DashboardFlow,
   DashboardOverview,
+  DashboardRecent,
   DashboardTrends,
 } from '@/domains/dashboard/services/dashboard';
 import { invalidateTransactionQueries } from '@/domains/transactions/hooks/useCreateTransaction';
@@ -24,6 +26,8 @@ const dashboardService = vi.hoisted(() => ({
   getDashboardTrends: vi.fn(),
   getDashboardDaily: vi.fn(),
   getDashboardFlow: vi.fn(),
+  getDashboardAccounts: vi.fn(),
+  getDashboardRecent: vi.fn(),
 }));
 const accountsService = vi.hoisted(() => ({ listAccounts: vi.fn() }));
 const categoriesService = vi.hoisted(() => ({ listCategories: vi.fn() }));
@@ -101,6 +105,37 @@ function flow(): DashboardFlow {
   };
 }
 
+function balances(): DashboardAccounts {
+  return {
+    month: '2026-11',
+    endDate: '2026-11-22',
+    accounts: [
+      { id: CHECKING.id, name: 'Conta corrente', type: 'CHECKING', balance: 1809030 },
+      { id: WALLET.id, name: 'Carteira', type: 'CASH', balance: 34025 },
+    ],
+  };
+}
+
+function recent(): DashboardRecent {
+  return {
+    month: '2026-11',
+    today: '2026-11-22',
+    items: [
+      {
+        id: 'market',
+        type: 'EXPENSE',
+        amount: -6860,
+        date: '2026-11-22',
+        description: 'Supermercado',
+        note: null,
+        category: { label: 'Alimentação', color: '#E0A44A' },
+        account: { id: CHECKING.id, name: 'Conta corrente' },
+        toAccount: null,
+      },
+    ],
+  };
+}
+
 function trends(): DashboardTrends {
   return {
     month: '2026-11',
@@ -144,6 +179,8 @@ describe('OverviewScreen', () => {
     dashboardService.getDashboardTrends.mockResolvedValue(trends());
     dashboardService.getDashboardDaily.mockResolvedValue(daily());
     dashboardService.getDashboardFlow.mockResolvedValue(flow());
+    dashboardService.getDashboardAccounts.mockResolvedValue(balances());
+    dashboardService.getDashboardRecent.mockResolvedValue(recent());
     accountsService.listAccounts.mockResolvedValue([CHECKING, WALLET, ARCHIVED]);
     categoriesService.listCategories.mockResolvedValue([FOOD]);
     budgetsService.getBudgets.mockImplementation((month: string) =>
@@ -567,5 +604,88 @@ describe('OverviewScreen', () => {
     renderScreen();
     expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Para onde foi o dinheiro' })).toBeNull();
+  });
+
+  it('no desktop, saldo por conta e últimas transações vêm depois do Sankey, nessa ordem', async () => {
+    navigation.params = new URLSearchParams(`conta=${WALLET.id}`);
+    dashboardService.getDashboardOverview.mockResolvedValue(
+      overview({ accountIds: [WALLET.id], filtered: true }),
+    );
+    renderScreen();
+
+    const recentWidget = await screen.findByRole('region', { name: 'Últimas transações' });
+    const balancesWidget = screen.getByRole('region', { name: 'Saldo por conta' });
+    const sankey = screen.getByRole('region', { name: 'Para onde foi o dinheiro' });
+    expect(
+      sankey.compareDocumentPosition(balancesWidget) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      balancesWidget.compareDocumentPosition(recentWidget) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    for (const service of [
+      dashboardService.getDashboardAccounts,
+      dashboardService.getDashboardRecent,
+    ]) {
+      expect(service).toHaveBeenCalledWith({ month: '2026-11', accountIds: [WALLET.id] });
+    }
+    expect(await within(recentWidget).findByText('Supermercado')).toBeTruthy();
+    expect(await within(balancesWidget).findByText(/Carteira/)).toBeTruthy();
+  });
+
+  it('trocar o mês pede os dois widgets do mês novo', async () => {
+    navigation.params = new URLSearchParams('mes=2026-10');
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ month: '2026-10' }));
+    renderScreen();
+
+    await screen.findByRole('region', { name: 'Últimas transações' });
+    expect(dashboardService.getDashboardAccounts).toHaveBeenCalledWith({
+      month: '2026-10',
+      accountIds: [],
+    });
+    expect(dashboardService.getDashboardRecent).toHaveBeenCalledWith({
+      month: '2026-10',
+      accountIds: [],
+    });
+  });
+
+  it('no celular, saldo por conta e depois as últimas transações, a última seção', async () => {
+    media.isDesktop = false;
+    renderScreen();
+
+    const recentWidget = await screen.findByRole('region', { name: 'Últimas transações' });
+    const balancesWidget = screen.getByRole('region', { name: 'Saldo por conta' });
+    expect(
+      balancesWidget.compareDocumentPosition(recentWidget) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const regions = screen.getAllByRole('region');
+    expect(regions.at(-1)).toBe(recentWidget);
+    expect(within(recentWidget).getByRole('link', { name: 'Ver todas →' })).toBeTruthy();
+  });
+
+  it('lançar uma transação recarrega os dois widgets', async () => {
+    const { queryClient } = renderScreen();
+    await screen.findByRole('region', { name: 'Últimas transações' });
+
+    await invalidateTransactionQueries(queryClient);
+
+    await waitFor(() => {
+      expect(dashboardService.getDashboardRecent).toHaveBeenCalledTimes(2);
+      expect(dashboardService.getDashboardAccounts).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('sem transações, mostra só o saldo por conta; sem contas, nenhum dos dois', async () => {
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ hasTransactions: false }));
+    renderScreen();
+    expect(await screen.findByText('Nenhuma transação ainda')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Saldo por conta' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Últimas transações' })).toBeNull();
+
+    cleanup();
+    dashboardService.getDashboardOverview.mockResolvedValue(overview({ accountIds: [] }));
+    renderScreen();
+    expect(await screen.findByText('Comece criando uma conta')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Saldo por conta' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Últimas transações' })).toBeNull();
   });
 });

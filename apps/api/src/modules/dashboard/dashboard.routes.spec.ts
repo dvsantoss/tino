@@ -260,3 +260,76 @@ describe('GET /dashboard/flow', () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe('GET /dashboard/accounts e /dashboard/recent', () => {
+  const widgetsEmail = `dashboard-widgets-${crypto.randomUUID()}@test.local`;
+  let server: TestServer;
+  let userId: string;
+  let accountId: string;
+
+  beforeAll(async () => {
+    server = await startTestServer();
+  });
+
+  beforeEach(async () => {
+    userId = (
+      await prisma.user.create({ data: { name: 'Ana', email: widgetsEmail, passwordHash: 'x' } })
+    ).id;
+    accountId = (
+      await prisma.account.create({
+        data: { userId, name: 'Corrente', type: 'CHECKING', initialBalance: 100000 },
+      })
+    ).id;
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email: widgetsEmail } });
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  function request(path: string) {
+    return fetch(`${server.baseUrl}${path}`, { headers: { cookie: sessionCookie(userId) } });
+  }
+
+  it('devolve o saldo de cada conta na data do saldo total', async () => {
+    const response = await request(`/dashboard/accounts?month=2026-10&accounts=${accountId}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      month: '2026-10',
+      endDate: '2026-10-31',
+      accounts: [{ id: accountId, name: 'Corrente', type: 'CHECKING', balance: 100000 }],
+    });
+  });
+
+  it('devolve as últimas transações do mês', async () => {
+    const month = toMonthKey(today());
+
+    const response = await request(`/dashboard/recent?month=${month}`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ month, today: today(), items: [] });
+  });
+
+  it.each(['accounts', 'recent'])(
+    '/dashboard/%s recusa mês inválido e conta malformada',
+    async (path) => {
+      const badMonth = await request(`/dashboard/${path}?month=2026-13`);
+      const badAccount = await request(`/dashboard/${path}?month=2026-11&accounts=abc`);
+
+      expect(badMonth.status).toBe(400);
+      expect(await badMonth.json()).toEqual({ message: BUDGET_MESSAGES.monthInvalid });
+      expect(badAccount.status).toBe(400);
+      expect(await badAccount.json()).toEqual({ message: TRANSACTION_MESSAGES.filtersInvalid });
+    },
+  );
+
+  it.each(['accounts', 'recent'])('/dashboard/%s responde 401 sem sessão', async (path) => {
+    const response = await fetch(`${server.baseUrl}/dashboard/${path}?month=2026-11`);
+
+    expect(response.status).toBe(401);
+  });
+});
