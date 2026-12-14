@@ -33,6 +33,7 @@ export async function getDashboardRecent(
     accounts: filtered ? accountIds : undefined,
     q: undefined,
     categories: undefined,
+    tags: undefined,
     types: undefined,
   });
 

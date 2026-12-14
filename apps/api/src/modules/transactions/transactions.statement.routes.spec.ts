@@ -179,6 +179,7 @@ describe('GET /transactions e /transactions/summary', () => {
           category: { label: 'Lazer', color: CATEGORY_COLORS.leisure },
           account: { id: checkingId, name: 'Conta corrente' },
           toAccount: null,
+          tags: [],
         },
       ]);
     });

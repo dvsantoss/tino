@@ -146,6 +146,7 @@ describe('transferências em /transactions', () => {
         description: 'Reserva do mês',
         accountId: checkingId,
         toAccountId: savingsId,
+        tags: [],
       });
 
       const legs = await legsOf(await transferIdOf(created.id as string));
@@ -274,6 +275,7 @@ describe('transferências em /transactions', () => {
           note: null,
           account: { id: checkingId, name: 'Conta corrente', archived: false },
           toAccount: { id: savingsId, name: 'Reserva', archived: false },
+          tags: [],
         });
       }
     });

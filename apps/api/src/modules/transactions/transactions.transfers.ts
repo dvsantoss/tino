@@ -11,6 +11,13 @@ import type {
   CreateTransferInput,
   UpdateTransferInput,
 } from '@modules/transactions/transactions.schema.js';
+import {
+  replaceTransactionTags,
+  resolveTags,
+  TAGS_INCLUDE,
+  toTagRefs,
+  type TagRef,
+} from '@modules/transactions/transactions.tags.js';
 import { prisma } from '@shared/database/prisma.js';
 import { NotFoundError } from '@shared/errors/http-error.js';
 
@@ -24,6 +31,7 @@ export type TransferResponse = {
   description: string;
   accountId: string;
   toAccountId: string;
+  tags: TagRef[];
 };
 
 type AccountSummary = { id: string; name: string; archived: boolean };
@@ -38,9 +46,13 @@ export type TransferDetail = {
   // Origem e destino
   account: AccountSummary;
   toAccount: AccountSummary;
+  tags: TagRef[];
 };
 
-const LEG_INCLUDE = { account: { select: { id: true, name: true, archivedAt: true } } } as const;
+const LEG_INCLUDE = {
+  account: { select: { id: true, name: true, archivedAt: true } },
+  ...TAGS_INCLUDE,
+} as const;
 
 // As duas pontas pelo id de qualquer uma; dado quebrado (sem uma saída e uma entrada) é 404
 async function findTransferLegs(userId: string, id: string) {
@@ -65,7 +77,7 @@ async function findTransferLegs(userId: string, id: string) {
 
 export async function createTransfer(
   userId: string,
-  { amount, date, description, accountId, toAccountId }: CreateTransferInput,
+  { amount, date, description, accountId, toAccountId, tags }: CreateTransferInput,
 ): Promise<TransferResponse> {
   await findActiveAccount(userId, accountId);
   const destination = await findActiveAccount(userId, toAccountId);
@@ -77,14 +89,22 @@ export async function createTransfer(
     description: description ?? transferDescription(destination.name),
     transferId: crypto.randomUUID(),
   };
-  // Um INSERT só com as duas pontas: grava as duas ou nenhuma
-  const legs = await prisma.transaction.createManyAndReturn({
-    data: [
-      { ...base, accountId, amount: -amount },
-      { ...base, accountId: toAccountId, amount },
-    ],
+  // As duas pontas e as tags delas gravam juntas ou nada grava
+  const { outgoing, tagRefs } = await prisma.$transaction(async (tx) => {
+    const legs = await tx.transaction.createManyAndReturn({
+      data: [
+        { ...base, accountId, amount: -amount },
+        { ...base, accountId: toAccountId, amount },
+      ],
+    });
+    const tagRefs = await resolveTags(tx, userId, tags);
+    await replaceTransactionTags(
+      tx,
+      legs.map((leg) => leg.id),
+      tagRefs,
+    );
+    return { outgoing: legs.find((leg) => leg.amount < 0)!, tagRefs };
   });
-  const outgoing = legs.find((leg) => leg.amount < 0)!;
 
   return {
     id: outgoing.id,
@@ -94,6 +114,7 @@ export async function createTransfer(
     description: outgoing.description,
     accountId,
     toAccountId,
+    tags: tagRefs,
   };
 }
 
@@ -109,13 +130,15 @@ export async function getTransfer(userId: string, id: string): Promise<TransferD
     note: outgoing.note,
     account: toAccountSummary(outgoing.account),
     toAccount: toAccountSummary(incoming.account),
+    // As pontas têm as mesmas tags: vale a da saída
+    tags: toTagRefs(outgoing.tags),
   };
 }
 
 export async function updateTransfer(
   userId: string,
   id: string,
-  { amount, date, description, note, accountId, toAccountId }: UpdateTransferInput,
+  { amount, date, description, note, accountId, toAccountId, tags }: UpdateTransferInput,
 ): Promise<TransferDetail> {
   const { outgoing, incoming } = await findTransferLegs(userId, id);
   // A conta arquivada que já era a da ponta continua; trocar só para conta ativa
@@ -130,7 +153,7 @@ export async function updateTransfer(
     description: description ?? transferDescription(destination.name),
     note,
   };
-  // Dois UPDATE diferentes: a transação do banco garante que as pontas mudam juntas
+  // Instruções diferentes: a transação do banco garante que as pontas mudam juntas
   await prisma.$transaction(async (tx) => {
     await tx.transaction.update({
       where: { id: outgoing.id },
@@ -140,6 +163,11 @@ export async function updateTransfer(
       where: { id: incoming.id },
       data: { ...shared, accountId: toAccountId, amount },
     });
+    await replaceTransactionTags(
+      tx,
+      [outgoing.id, incoming.id],
+      await resolveTags(tx, userId, tags),
+    );
   });
 
   return getTransfer(userId, outgoing.id);

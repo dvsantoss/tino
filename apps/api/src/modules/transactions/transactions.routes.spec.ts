@@ -125,6 +125,7 @@ describe('POST /transactions', () => {
       description: 'Ingresso festival',
       accountId,
       categoryId: expenseCategoryId,
+      tags: [],
     });
 
     const saved = await prisma.transaction.findUniqueOrThrow({ where: { id: transaction.id } });

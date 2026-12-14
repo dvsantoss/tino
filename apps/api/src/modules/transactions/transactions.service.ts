@@ -16,6 +16,13 @@ import {
   getCategoryHistory,
   type CategoryHistory,
 } from '@modules/transactions/transactions.history.js';
+import {
+  replaceTransactionTags,
+  resolveTags,
+  TAGS_INCLUDE,
+  toTagRefs,
+  type TagRef,
+} from '@modules/transactions/transactions.tags.js';
 import type {
   CreateEntryInput,
   CreateTransactionInput,
@@ -45,6 +52,7 @@ export type EntryResponse = {
   description: string;
   accountId: string;
   categoryId: string;
+  tags: TagRef[];
 };
 
 export type TransactionResponse = EntryResponse | TransferResponse;
@@ -58,24 +66,29 @@ export async function createTransaction(
 
 async function createEntry(
   userId: string,
-  { type, amount, date, description, accountId, categoryId }: CreateEntryInput,
+  { type, amount, date, description, accountId, categoryId, tags }: CreateEntryInput,
 ): Promise<EntryResponse> {
   await findActiveAccount(userId, accountId);
   const category = await findCategoryOfType(userId, categoryId, type);
 
-  const transaction = await prisma.transaction.create({
-    data: {
-      userId,
-      accountId,
-      categoryId,
-      type,
-      amount: type === 'EXPENSE' ? -amount : amount,
-      date: toDbDate(date),
-      description: description ?? category.label,
-    },
-  });
+  // A transação e as tags gravam juntas ou nada grava
+  return prisma.$transaction(async (tx) => {
+    const transaction = await tx.transaction.create({
+      data: {
+        userId,
+        accountId,
+        categoryId,
+        type,
+        amount: type === 'EXPENSE' ? -amount : amount,
+        date: toDbDate(date),
+        description: description ?? category.label,
+      },
+    });
+    const tagRefs = await resolveTags(tx, userId, tags);
+    await replaceTransactionTags(tx, [transaction.id], tagRefs);
 
-  return toEntryResponse(transaction, type, categoryId);
+    return toEntryResponse(transaction, type, categoryId, tagRefs);
+  });
 }
 
 export type EntryDetail = {
@@ -88,6 +101,7 @@ export type EntryDetail = {
   note: string | null;
   account: { id: string; name: string; archived: boolean };
   category: { id: string; label: string; color: string };
+  tags: TagRef[];
   categoryHistory: CategoryHistory;
 };
 
@@ -111,6 +125,7 @@ async function findEntry(userId: string, id: string) {
       category: {
         select: { id: true, name: true, color: true, parent: { select: { name: true } } },
       },
+      ...TAGS_INCLUDE,
     },
   });
   if (!transaction?.category) throw new NotFoundError(TRANSACTION_MESSAGES.transactionNotFound);
@@ -142,6 +157,7 @@ async function getEntry(userId: string, id: string): Promise<EntryDetail> {
       label: categoryLabel(transaction.category),
       color: transaction.category.color,
     },
+    tags: toTagRefs(transaction.tags),
     categoryHistory: await getCategoryHistory(userId, {
       categoryId: transaction.category.id,
       type: transaction.type,
@@ -168,24 +184,28 @@ export async function updateTransaction(
 async function updateEntry(
   userId: string,
   id: string,
-  { type, amount, date, description, note, accountId, categoryId }: UpdateEntryInput,
+  { type, amount, date, description, note, accountId, categoryId, tags }: UpdateEntryInput,
 ): Promise<EntryDetail> {
   const current = await findEntry(userId, id);
   // A conta arquivada que já era a dela continua; mover só para conta ativa
   if (accountId !== current.accountId) await findActiveAccount(userId, accountId);
   const category = await findCategoryOfType(userId, categoryId, type);
 
-  await prisma.transaction.update({
-    where: { id },
-    data: {
-      accountId,
-      categoryId,
-      type,
-      amount: type === 'EXPENSE' ? -amount : amount,
-      date: toDbDate(date),
-      description: description ?? category.label,
-      note,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.update({
+      where: { id },
+      data: {
+        accountId,
+        categoryId,
+        type,
+        amount: type === 'EXPENSE' ? -amount : amount,
+        date: toDbDate(date),
+        description: description ?? category.label,
+        note,
+      },
+    });
+    // O formulário manda a lista inteira: ela substitui as tags atuais
+    await replaceTransactionTags(tx, [id], await resolveTags(tx, userId, tags));
   });
 
   return getEntry(userId, id);
@@ -226,6 +246,7 @@ function toEntryResponse(
   transaction: TransactionRecord,
   type: EntryType,
   categoryId: string,
+  tags: TagRef[],
 ): EntryResponse {
   return {
     id: transaction.id,
@@ -235,6 +256,7 @@ function toEntryResponse(
     description: transaction.description,
     accountId: transaction.accountId,
     categoryId,
+    tags,
   };
 }
 
@@ -253,6 +275,7 @@ export type TransactionListItem = {
   // Na transferência, a conta de origem
   account: AccountRef;
   toAccount: AccountRef | null;
+  tags: TagRef[];
 };
 
 export type TransactionsSummary = {
@@ -300,6 +323,7 @@ export async function findStatementItems(
     include: {
       account: { select: { id: true, name: true } },
       category: { select: { name: true, color: true, parent: { select: { name: true } } } },
+      ...TAGS_INCLUDE,
     },
   });
 
@@ -317,6 +341,7 @@ export async function findStatementItems(
       : null,
     account: row.account,
     toAccount: row.transferId ? (destinations.get(row.transferId) ?? null) : null,
+    tags: toTagRefs(row.tags),
   }));
 }
 
