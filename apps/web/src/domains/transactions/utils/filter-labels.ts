@@ -1,7 +1,8 @@
-import { formatBRL, formatDate, type Period, type TransactionType } from '@repo/shared';
+import { formatBRL, formatDate, formatTag, type Period, type TransactionType } from '@repo/shared';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import type { TagRef } from '@/domains/tags/services/tags';
 import { periodLabel } from '@/domains/transactions/utils/period-label';
 import { isFullMonth } from '@/domains/transactions/utils/statement-filters';
 
@@ -39,6 +40,12 @@ export function categoriesChipLabel(ids: string[], categories: Category[]): stri
   return known.length === 1
     ? `Categoria: ${categoryLabel(known[0]!, categories)}`
     : `Categoria: ${known.length} categorias`;
+}
+
+export function tagsChipLabel(ids: string[], tags: TagRef[]): string | null {
+  const known = tags.filter((tag) => ids.includes(tag.id));
+  if (known.length === 0) return null;
+  return known.length === 1 ? `Tag: ${formatTag(known[0]!.name)}` : `Tag: ${known.length} tags`;
 }
 
 export function typesChipLabel(types: TransactionType[]): string | null {

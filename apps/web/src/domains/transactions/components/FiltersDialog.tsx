@@ -5,11 +5,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import type { Tag } from '@/domains/tags/services/tags';
 import { AccountSection } from '@/domains/transactions/components/filters/AccountSection';
 import { AmountSection } from '@/domains/transactions/components/filters/AmountSection';
 import { CategorySection } from '@/domains/transactions/components/filters/CategorySection';
 import { PeriodSection } from '@/domains/transactions/components/filters/PeriodSection';
 import type { FilterSection } from '@/domains/transactions/components/filters/sections';
+import { TagSection } from '@/domains/transactions/components/filters/TagSection';
 import { TypeSection } from '@/domains/transactions/components/filters/TypeSection';
 import {
   filtersDraftSchema,
@@ -31,6 +33,7 @@ type FiltersDialogProps = {
   currentMonth: Period;
   accounts: Account[];
   categories: Category[];
+  tags: Tag[];
   onApply: (filters: StatementFilters) => void;
   onClose: () => void;
 };
@@ -62,6 +65,7 @@ function FiltersForm({
   currentMonth,
   accounts,
   categories,
+  tags,
   onApply,
   onClose,
 }: FiltersFormProps) {
@@ -136,6 +140,7 @@ function FiltersForm({
           errors={errors}
           onChange={change}
         />
+        <TagSection tags={tags} selected={draft.tagIds} onChange={(tagIds) => change({ tagIds })} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-5 py-4 md:px-6">
@@ -175,6 +180,7 @@ function toDraft(filters: StatementFilters, currentMonth: Period): FiltersDraft 
     to: fullMonth ? '' : filters.period.end,
     accountIds: filters.accountIds,
     categoryIds: filters.categoryIds,
+    tagIds: filters.tagIds,
     types: filters.types,
     minAmount: amountText(filters.minAmount),
     maxAmount: amountText(filters.maxAmount),

@@ -14,6 +14,7 @@ export type StatementFilters = {
   search: string;
   accountIds: string[];
   categoryIds: string[];
+  tagIds: string[];
   types: TransactionType[];
   // Centavos sem sinal
   minAmount: number | null;
@@ -27,6 +28,7 @@ export const FILTER_PARAMS = {
   to: 'ate',
   accounts: 'conta',
   categories: 'categoria',
+  tags: 'tag',
   types: 'tipo',
   min: 'min',
   max: 'max',
@@ -51,6 +53,7 @@ export function defaultFilters(currentMonth: Period): StatementFilters {
     search: '',
     accountIds: [],
     categoryIds: [],
+    tagIds: [],
     types: [],
     minAmount: null,
     maxAmount: null,
@@ -77,6 +80,7 @@ export function parseStatementFilters(
     search: read(FILTER_PARAMS.search).slice(0, TRANSACTION_SEARCH_MAX_LENGTH),
     accountIds: parseIds(read(FILTER_PARAMS.accounts)),
     categoryIds: parseIds(read(FILTER_PARAMS.categories)),
+    tagIds: parseIds(read(FILTER_PARAMS.tags)),
     types: normalizeTypes(
       splitList(read(FILTER_PARAMS.types)).flatMap((slug) => {
         const type = TRANSACTION_TYPES.find((candidate) => TYPE_SLUGS[candidate] === slug);
@@ -138,6 +142,7 @@ export function serializeStatementFilters(
   }
   add(FILTER_PARAMS.accounts, filters.accountIds.join(','));
   add(FILTER_PARAMS.categories, filters.categoryIds.join(','));
+  add(FILTER_PARAMS.tags, filters.tagIds.join(','));
   add(FILTER_PARAMS.types, filters.types.map((type) => TYPE_SLUGS[type]).join(','));
   if (filters.minAmount !== null) add(FILTER_PARAMS.min, formatAmountParam(filters.minAmount));
   if (filters.maxAmount !== null) add(FILTER_PARAMS.max, formatAmountParam(filters.maxAmount));
@@ -163,12 +168,13 @@ export function isFullMonth(period: Period): boolean {
   return isSamePeriod(period, monthPeriod(period.start));
 }
 
-// Algo além do período: busca, conta, categoria, tipo ou valor
+// Algo além do período: busca, conta, categoria, tag, tipo ou valor
 export function hasNarrowingFilters(filters: StatementFilters): boolean {
   return (
     filters.search.trim() !== '' ||
     filters.accountIds.length > 0 ||
     filters.categoryIds.length > 0 ||
+    filters.tagIds.length > 0 ||
     filters.types.length > 0 ||
     filters.minAmount !== null ||
     filters.maxAmount !== null
@@ -186,6 +192,7 @@ export type StatementQuery = {
   q?: string;
   accounts?: string;
   categories?: string;
+  tags?: string;
   types?: string;
   min?: number;
   max?: number;
@@ -200,6 +207,7 @@ export function toStatementQuery(filters: StatementFilters): StatementQuery {
     q: filters.search.trim() || undefined,
     accounts: list(filters.accountIds),
     categories: list(filters.categoryIds),
+    tags: list(filters.tagIds),
     types: list(filters.types),
     min: filters.minAmount ?? undefined,
     max: filters.maxAmount ?? undefined,

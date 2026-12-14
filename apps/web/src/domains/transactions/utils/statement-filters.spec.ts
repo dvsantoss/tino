@@ -18,6 +18,7 @@ const DECEMBER = monthPeriod('2026-12-07');
 const ACCOUNT_A = '0192f2c0-0000-7000-8000-000000000001';
 const ACCOUNT_B = '0192f2c0-0000-7000-8000-000000000002';
 const CATEGORY = '0192f2c0-0000-7000-8000-000000000003';
+const TAG = '0192f2c0-0000-7000-8000-000000000004';
 
 function parse(query: string) {
   return parseStatementFilters(new URLSearchParams(query), DECEMBER);
@@ -28,6 +29,7 @@ const FULL: StatementFilters = {
   search: 'café',
   accountIds: [ACCOUNT_A, ACCOUNT_B],
   categoryIds: [CATEGORY],
+  tagIds: [TAG],
   types: ['EXPENSE', 'TRANSFER'],
   minAmount: 5050,
   maxAmount: 20000,
@@ -42,7 +44,7 @@ describe('parseStatementFilters', () => {
     expect(
       parse(
         `busca=caf%C3%A9&de=2026-11-01&ate=2026-11-15&conta=${ACCOUNT_A},${ACCOUNT_B}` +
-          `&categoria=${CATEGORY}&tipo=despesa,transferencia&min=50.50&max=200`,
+          `&categoria=${CATEGORY}&tag=${TAG}&tipo=despesa,transferencia&min=50.50&max=200`,
       ),
     ).toEqual(FULL);
   });
@@ -50,7 +52,7 @@ describe('parseStatementFilters', () => {
   it('ignora cada parâmetro inválido sozinho e mantém o resto', () => {
     expect(
       parse(
-        `busca=mercado&de=2026-02-30&ate=2026-03-10&conta=abc,${ACCOUNT_A}&tipo=emprestimo,receita&min=abc&max=100`,
+        `busca=mercado&de=2026-02-30&ate=2026-03-10&conta=abc,${ACCOUNT_A}&tag=xyz&tipo=emprestimo,receita&min=abc&max=100`,
       ),
     ).toEqual({
       ...defaultFilters(DECEMBER),
@@ -86,7 +88,7 @@ describe('serializeStatementFilters', () => {
 
     expect(query).toBe(
       `busca=caf%C3%A9&de=2026-11-01&ate=2026-11-15&conta=${ACCOUNT_A},${ACCOUNT_B}` +
-        `&categoria=${CATEGORY}&tipo=despesa,transferencia&min=50.50&max=200`,
+        `&categoria=${CATEGORY}&tag=${TAG}&tipo=despesa,transferencia&min=50.50&max=200`,
     );
     expect(parse(query)).toEqual(FULL);
   });
@@ -134,6 +136,7 @@ describe('estado dos filtros', () => {
     expect(hasActiveFilters(november, DECEMBER)).toBe(true);
     expect(hasNarrowingFilters(november)).toBe(false);
     expect(hasNarrowingFilters({ ...november, minAmount: 0 })).toBe(true);
+    expect(hasNarrowingFilters({ ...november, tagIds: [TAG] })).toBe(true);
   });
 
   it('reconhece o mês inteiro', () => {
@@ -158,6 +161,7 @@ describe('toStatementQuery', () => {
       q: 'café',
       accounts: `${ACCOUNT_A},${ACCOUNT_B}`,
       categories: CATEGORY,
+      tags: TAG,
       types: 'EXPENSE,TRANSFER',
       min: 5050,
       max: 20000,
