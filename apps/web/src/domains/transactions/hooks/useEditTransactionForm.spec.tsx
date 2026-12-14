@@ -49,6 +49,7 @@ describe('useEditTransactionForm', () => {
       accountId: 'card',
       toAccountId: '',
       categoryId: 'shows',
+      tags: [],
       note: 'Com a galera',
     });
     expect(result.current.isDirty).toBe(false);
@@ -67,6 +68,7 @@ describe('useEditTransactionForm', () => {
       accountId: 'checking',
       toAccountId: 'reserve',
       categoryId: '',
+      tags: [],
       note: 'Reserva',
     });
 
@@ -84,9 +86,36 @@ describe('useEditTransactionForm', () => {
         date: '2026-11-21',
         accountId: 'checking',
         toAccountId: 'reserve',
+        tags: [],
         note: 'Reserva',
       },
     ]);
+  });
+
+  it('parte das tags do detalhe; mexer nelas é alteração e vai no corpo', async () => {
+    const detail = transactionDetail({
+      id: 't1',
+      tags: [
+        { id: 'a', name: 'namorada' },
+        { id: 'b', name: 'viagem' },
+      ],
+    });
+    vi.mocked(updateTransaction).mockResolvedValue(detail);
+    const { result } = renderForm(detail);
+    expect(result.current.values.tags).toEqual(['namorada', 'viagem']);
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => result.current.change('tags', ['viagem']));
+    expect(result.current.isDirty).toBe(true);
+    act(() => result.current.change('tags', ['namorada', 'viagem']));
+    expect(result.current.isDirty).toBe(false);
+
+    act(() => result.current.change('tags', ['viagem', 'trabalho']));
+    await act(() => result.current.submit());
+
+    expect(vi.mocked(updateTransaction).mock.calls[0]?.[1]).toMatchObject({
+      tags: ['viagem', 'trabalho'],
+    });
   });
 
   it('limpa o destino quando a origem vira a mesma conta', () => {
@@ -146,6 +175,7 @@ describe('useEditTransactionForm', () => {
       date: '2026-11-21',
       accountId: 'card',
       categoryId: 'shows',
+      tags: [],
       note: 'Pago no débito',
     });
     expect(result.current.isDirty).toBe(false);

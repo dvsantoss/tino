@@ -1,4 +1,4 @@
-import { CATEGORY_COLORS, formatBRL, type TransactionType } from '@repo/shared';
+import { CATEGORY_COLORS, formatBRL, formatTag, type TransactionType } from '@repo/shared';
 
 import type { TransactionListItem } from '@/domains/transactions/services/transactions';
 
@@ -30,6 +30,15 @@ export function amountPrefix(type: TransactionType): string {
 }
 
 export const TRANSFER_LABEL = 'Transferência';
+
+export const MAX_ROW_TAGS = 3;
+
+// "#viagem-recife #namorada +2"; vazio sem tags
+export function tagsDisplay({ tags }: Pick<TransactionListItem, 'tags'>): string {
+  const shown = tags.slice(0, MAX_ROW_TAGS).map(({ name }) => formatTag(name));
+  const rest = tags.length - shown.length;
+  return [...shown, ...(rest > 0 ? [`+${rest}`] : [])].join(' ');
+}
 
 export function categoryDisplay({ category }: TransactionListItem): {
   label: string;

@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
+import { useTags } from '@/domains/tags/hooks/useTags';
 import { NewTransactionPanel } from '@/domains/transactions/components/NewTransactionPanel';
 import {
   activeAccountsInOrder,
@@ -65,6 +66,8 @@ function NewTransactionContent({
 }: NewTransactionContentProps) {
   const accounts = useAccounts();
   const categories = useCategories();
+  // Só sugestões: sem elas, o campo ainda cria tags pelo nome
+  const tags = useTags();
 
   if (accounts.isPending || categories.isPending) {
     return (
@@ -112,6 +115,7 @@ function NewTransactionContent({
     <NewTransactionPanel
       accounts={activeAccounts}
       categories={categories.data}
+      knownTags={tags.data ?? []}
       initialAccountId={suggestAccountId(accounts.data, readLastAccountId())}
       titleId={titleId}
       createAnother={createAnother}

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import type { Tag } from '@/domains/tags/services/tags';
 import { MobileNewTransactionForm } from '@/domains/transactions/components/MobileNewTransactionForm';
 import { NewTransactionForm } from '@/domains/transactions/components/NewTransactionForm';
 import { useNewTransactionForm } from '@/domains/transactions/hooks/useNewTransactionForm';
@@ -16,6 +17,8 @@ type NewTransactionPanelProps = {
   // Só as ativas, na ordem da tela de Contas
   accounts: Account[];
   categories: Category[];
+  // As tags do usuário, para sugerir no campo
+  knownTags: Tag[];
   initialAccountId: string;
   titleId: string;
   createAnother: boolean;
@@ -27,6 +30,7 @@ type NewTransactionPanelProps = {
 export function NewTransactionPanel({
   accounts,
   categories,
+  knownTags,
   initialAccountId,
   titleId,
   createAnother,
@@ -56,6 +60,7 @@ export function NewTransactionPanel({
         form={form}
         accounts={accounts}
         categories={categories}
+        knownTags={knownTags}
         titleId={titleId}
         onCancel={onClose}
       />
@@ -67,6 +72,7 @@ export function NewTransactionPanel({
       form={form}
       accounts={accounts}
       categories={categories}
+      knownTags={knownTags}
       titleId={titleId}
       amountRef={amountRef}
       createAnother={createAnother}

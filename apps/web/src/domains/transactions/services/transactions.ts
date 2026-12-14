@@ -1,5 +1,6 @@
 import type { EntryType, IsoDate, TransactionType } from '@repo/shared';
 
+import type { TagRef } from '@/domains/tags/services/tags';
 import {
   toStatementQuery,
   type StatementFilters,
@@ -17,6 +18,7 @@ export type Transaction =
       description: string;
       accountId: string;
       categoryId: string;
+      tags: TagRef[];
     }
   | {
       id: string;
@@ -26,6 +28,7 @@ export type Transaction =
       description: string;
       accountId: string;
       toAccountId: string;
+      tags: TagRef[];
     };
 
 // Valor sempre positivo: a API aplica o sinal pelo tipo
@@ -36,6 +39,8 @@ export type EntryPayload = {
   description?: string;
   accountId: string;
   categoryId: string;
+  // Nomes, sem o #: a API cria as que ainda não existem
+  tags: string[];
 };
 
 // accountId é a origem
@@ -46,6 +51,7 @@ export type TransferPayload = {
   description?: string;
   accountId: string;
   toAccountId: string;
+  tags: string[];
 };
 
 export type CreateTransactionPayload = EntryPayload | TransferPayload;
@@ -75,6 +81,7 @@ export type EntryDetail = {
   note: string | null;
   account: DetailAccount;
   category: { id: string; label: string; color: string };
+  tags: TagRef[];
   categoryHistory: CategoryHistory;
 };
 
@@ -88,6 +95,7 @@ export type TransferDetail = {
   note: string | null;
   account: DetailAccount;
   toAccount: DetailAccount;
+  tags: TagRef[];
 };
 
 export type TransactionDetail = EntryDetail | TransferDetail;
@@ -128,6 +136,8 @@ export type TransactionListItem = {
   // Na transferência, a conta de origem
   account: AccountRef;
   toAccount: AccountRef | null;
+  // Em ordem alfabética
+  tags: TagRef[];
 };
 
 export type TransactionPage = { items: TransactionListItem[]; nextOffset: number | null };

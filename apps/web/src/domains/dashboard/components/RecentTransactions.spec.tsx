@@ -31,6 +31,7 @@ function item(
     category: category && { label: category[0], color: category[1] },
     account: CHECKING,
     toAccount: category === null ? WALLET : null,
+    tags: [],
   };
 }
 

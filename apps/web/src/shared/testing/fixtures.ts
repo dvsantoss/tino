@@ -40,6 +40,7 @@ export function transactionDetail(
     note: null,
     account: { id: 'card', name: 'Cartão de crédito', archived: false },
     category: { id: 'shows', label: 'Lazer › Shows e eventos', color: CATEGORY_COLORS.leisure },
+    tags: [],
     categoryHistory: {
       name: 'Lazer',
       color: CATEGORY_COLORS.leisure,
@@ -67,6 +68,7 @@ export function transferDetail(
     note: null,
     account: { id: 'checking', name: 'Conta corrente', archived: false },
     toAccount: { id: 'reserve', name: 'Reserva', archived: false },
+    tags: [],
     ...overrides,
   };
 }

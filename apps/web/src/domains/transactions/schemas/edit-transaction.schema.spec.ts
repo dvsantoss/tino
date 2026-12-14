@@ -15,6 +15,7 @@ const VALID: EditTransactionValues = {
   accountId: 'conta',
   toAccountId: '',
   categoryId: 'categoria',
+  tags: [],
   note: '  Com a galera  ',
 };
 
@@ -27,6 +28,7 @@ describe('editTransactionSchema', () => {
       date: '2026-11-21',
       accountId: 'conta',
       categoryId: 'categoria',
+      tags: [],
       note: 'Com a galera',
     });
   });
@@ -67,6 +69,7 @@ describe('editTransactionSchema na transferência', () => {
       date: '2026-11-21',
       accountId: 'conta',
       toAccountId: 'reserva',
+      tags: [],
       note: 'Com a galera',
     });
 

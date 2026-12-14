@@ -36,13 +36,18 @@ const navigation = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
-const options = vi.hoisted(() => ({ listAccounts: vi.fn(), listCategories: vi.fn() }));
+const options = vi.hoisted(() => ({
+  listAccounts: vi.fn(),
+  listCategories: vi.fn(),
+  listTags: vi.fn(),
+}));
 
 vi.mock('@/domains/transactions/services/transactions', () => service);
 vi.mock('@/domains/accounts/services/accounts', () => ({ listAccounts: options.listAccounts }));
 vi.mock('@/domains/categories/services/categories', () => ({
   listCategories: options.listCategories,
 }));
+vi.mock('@/domains/tags/services/tags', () => ({ listTags: options.listTags }));
 vi.mock('@/shared/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.isDesktop }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => navigation.params,
@@ -67,6 +72,7 @@ function item(overrides: Partial<TransactionListItem> & Pick<TransactionListItem
     category: { label: 'Alimentação', color: CATEGORY_COLORS.food },
     account: { id: 'checking', name: 'Conta corrente' },
     toAccount: null,
+    tags: [],
     ...overrides,
   } satisfies TransactionListItem;
 }
@@ -140,6 +146,7 @@ describe('TransactionsScreen', () => {
     navigation.params = new URLSearchParams();
     options.listAccounts.mockResolvedValue([NUBANK]);
     options.listCategories.mockResolvedValue([category({ id: 'food', name: 'Alimentação' })]);
+    options.listTags.mockResolvedValue([]);
     service.listTransactions.mockResolvedValue(page([MARKET, FESTIVAL, RESERVE, FREELA]));
     service.getTransactionsSummary.mockResolvedValue(SUMMARY);
   });
@@ -214,6 +221,28 @@ describe('TransactionsScreen', () => {
 
     const freela = screen.getByText('Freela').closest('tr')!;
     expect(within(freela).getByText('+R$ 1.050,00').className).toContain('text-positive');
+  });
+
+  it('mostra as tags na linha, no desktop e no celular, e a transferência uma vez', async () => {
+    const tags = (...names: string[]) => names.map((name) => ({ id: name, name }));
+    service.listTransactions.mockResolvedValue(
+      page([
+        { ...MARKET, tags: tags('casa', 'namorada', 'viagem', 'trabalho') },
+        { ...RESERVE, tags: tags('viagem') },
+      ]),
+    );
+    const { unmount } = renderScreen();
+
+    const market = (await screen.findByText('Supermercado')).closest('tr')!;
+    expect(within(market).getByText('#casa #namorada #viagem +1')).toBeTruthy();
+    const reserve = screen.getByText('Para reserva de emergência').closest('tr')!;
+    expect(within(reserve).getAllByText('#viagem')).toHaveLength(1);
+    unmount();
+
+    media.isDesktop = false;
+    renderScreen();
+    const day = await screen.findByRole('region', { name: 'Segunda, 16 nov' });
+    expect(within(day).getByText('#viagem')).toBeTruthy();
   });
 
   it('no celular mostra o resumo em reais inteiros e a lista com "Categoria · Conta"', async () => {
@@ -428,13 +457,42 @@ describe('TransactionsScreen', () => {
       expect(navigation.push).toHaveBeenLastCalledWith('/transacoes', { scroll: false });
     });
 
-    it('no celular, o botão "Filtros" abre o modal e os chips não têm "+ Valor"', async () => {
+    it('lê a tag da URL, mostra o chip e ignora tag desconhecida', async () => {
+      const TRIP = '0192f2c0-0000-7000-8000-0000000000aa';
+      const UNKNOWN = '0192f2c0-0000-7000-8000-0000000000bb';
+      options.listTags.mockResolvedValue([{ id: TRIP, name: 'viagem', transactionCount: 2 }]);
+      navigation.params = new URLSearchParams(`tag=${TRIP},${UNKNOWN}`);
+      renderScreen();
+
+      await screen.findByText('Supermercado');
+      expect(service.listTransactions).toHaveBeenCalledWith(
+        { ...NOVEMBER_FILTERS, tagIds: [TRIP, UNKNOWN] },
+        0,
+      );
+      expect(await screen.findByText('Tag: #viagem')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Remover filtro de tag' })).toBeTruthy();
+    });
+
+    it('no desktop, "+ Tag" fica depois de "+ Valor"; sem tag conhecida, não há chip aplicado', async () => {
+      navigation.params = new URLSearchParams('tag=0192f2c0-0000-7000-8000-0000000000bb');
+      renderScreen();
+
+      await screen.findByText('Supermercado');
+      const chips = screen
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((text) => text?.startsWith('+ '));
+      expect(chips.slice(-2)).toEqual(['+ Valor', '+ Tag']);
+    });
+
+    it('no celular, o botão "Filtros" abre o modal e os chips não têm "+ Valor" nem "+ Tag"', async () => {
       media.isDesktop = false;
       const { user } = renderScreen();
 
       await screen.findByText('Supermercado');
       expect(screen.getByRole('button', { name: '+ Conta' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: '+ Valor' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '+ Tag' })).toBeNull();
 
       await user.click(screen.getByRole('button', { name: 'Filtros' }));
       expect(screen.getByRole('heading', { name: 'Filtros' })).toBeTruthy();

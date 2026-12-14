@@ -6,6 +6,8 @@ import { useState, type ReactNode } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import { TagInput } from '@/domains/tags/components/TagInput';
+import type { Tag } from '@/domains/tags/services/tags';
 import {
   cannotTransfer,
   destinationAccounts,
@@ -43,6 +45,7 @@ type MobileNewTransactionFormProps = {
   form: NewTransactionFormState;
   accounts: Account[];
   categories: Category[];
+  knownTags: Tag[];
   titleId: string;
   onCancel: () => void;
 };
@@ -53,6 +56,7 @@ export function MobileNewTransactionForm({
   form,
   accounts,
   categories,
+  knownTags,
   titleId,
   onCancel,
 }: MobileNewTransactionFormProps) {
@@ -237,6 +241,15 @@ export function MobileNewTransactionForm({
         <RowButton label="Data" error={errors.date} onClick={() => setStep('date')}>
           {formatDateRow(values.date)}
         </RowButton>
+        <div className="border-b border-surface-active px-5 py-3">
+          <TagInput
+            label="Tags"
+            value={values.tags}
+            tags={knownTags}
+            error={errors.tags}
+            onChange={(tags) => form.change('tags', tags)}
+          />
+        </div>
       </div>
 
       {form.submitError && (

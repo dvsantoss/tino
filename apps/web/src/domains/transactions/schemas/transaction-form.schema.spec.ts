@@ -15,6 +15,7 @@ const VALID: TransactionFormValues = {
   accountId: 'checking',
   toAccountId: '',
   categoryId: 'shows',
+  tags: [],
 };
 
 function errorsOf(values: Partial<TransactionFormValues>) {
@@ -31,6 +32,7 @@ describe('transactionFormSchema', () => {
       date: '2026-11-21',
       accountId: 'checking',
       categoryId: 'shows',
+      tags: [],
     });
   });
 
@@ -78,6 +80,7 @@ describe('transactionFormSchema na transferência', () => {
       date: '2026-11-21',
       accountId: 'checking',
       toAccountId: 'reserve',
+      tags: [],
     });
   });
 
