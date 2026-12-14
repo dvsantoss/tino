@@ -113,3 +113,16 @@ export const LAST_SIX_MONTHS: Record<string, number[]> = {
   Transporte: [52000, 61000, 48000, 56000, 50500, 48600],
   Saúde: [12000, 8000, 31000, 9500, 14000, 29800],
 };
+
+// Tags do mês atual, pela descrição; cada uma em mais de uma categoria, e a viagem numa transferência
+export const SEED_TAGS: { name: string; descriptions: string[] }[] = [
+  {
+    name: 'viagem-recife',
+    descriptions: ['Corrida por app', 'Restaurante', 'Para reserva de emergência'],
+  },
+  {
+    name: 'namorada',
+    descriptions: ['Presente de aniversário', 'Pipoca no cinema', 'Ingresso festival'],
+  },
+  { name: 'trabalho', descriptions: ['Freela · landing page', 'Papelaria'] },
+];

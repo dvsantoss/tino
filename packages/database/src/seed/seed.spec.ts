@@ -298,6 +298,33 @@ describe('seed · transferências', () => {
   });
 });
 
+describe('seed · tags', () => {
+  it('põe cada tag em mais de uma categoria, e a viagem nas duas pontas de uma transferência', async () => {
+    const tags = await prisma.tag.findMany({
+      where: { user: { email: SEED_USER.email } },
+      include: { transactions: { include: { transaction: { include: { category: true } } } } },
+      orderBy: { key: 'asc' },
+    });
+
+    expect(tags.map((tag) => tag.name)).toEqual(['namorada', 'trabalho', 'viagem-recife']);
+    for (const tag of tags) {
+      const categories = new Set(
+        tag.transactions.flatMap(({ transaction }) => transaction.category?.name ?? []),
+      );
+      expect(categories.size, tag.name).toBeGreaterThanOrEqual(2);
+      expect(
+        tag.transactions.every(({ transaction }) => inMonth(0)(transaction as Row)),
+        tag.name,
+      ).toBe(true);
+    }
+
+    const trip = tags.find((tag) => tag.name === 'viagem-recife')!;
+    const legs = trip.transactions.filter(({ transaction }) => transaction.type === 'TRANSFER');
+    expect(legs).toHaveLength(2);
+    expect(legs[0]!.transaction.transferId).toBe(legs[1]!.transaction.transferId);
+  });
+});
+
 describe('seed · rodar de novo', () => {
   it('recria os dados sem duplicar e sem mexer em outros usuários', async () => {
     const before = {
