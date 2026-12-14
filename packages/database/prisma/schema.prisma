@@ -48,6 +48,7 @@ model User {
   categories   Category[]
   transactions Transaction[]
   budgets      Budget[]
+  tags         Tag[]
 
   @@map("users")
 }
@@ -111,12 +112,44 @@ model Transaction {
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   account  Account   @relation(fields: [accountId], references: [id], onDelete: NoAction)
   category Category? @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  tags     TransactionTag[]
 
   @@index([userId, date])
   @@index([accountId, date])
   @@index([categoryId])
   @@index([transferId])
   @@map("transactions")
+}
+
+model Tag {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  // Como o usuário digitou, sem o "#"
+  name      String
+  // Minúsculo e sem acento: "#Viagem" e "#viágem" são a mesma tag
+  key       String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+
+  @@unique([userId, key])
+  @@map("tags")
+}
+
+// Na transferência, as duas pontas têm os mesmos vínculos
+model TransactionTag {
+  transactionId String @map("transaction_id") @db.Uuid
+  tagId         String @map("tag_id") @db.Uuid
+
+  // Excluir a transação ou a tag apaga só o vínculo
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@index([tagId])
+  @@map("transaction_tags")
 }
 
 model Budget {
