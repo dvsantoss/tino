@@ -1,7 +1,11 @@
 import {
   ENTRY_TYPES,
   isIsoDate,
+  MAX_TAGS_PER_TRANSACTION,
   MAX_TRANSACTION_AMOUNT,
+  normalizeTagName,
+  TAG_MESSAGES,
+  tagKey,
   TRANSACTION_DESCRIPTION_MAX_LENGTH,
   TRANSACTION_MESSAGES,
   TRANSACTION_NOTE_MAX_LENGTH,
@@ -44,6 +48,24 @@ const note = z
   .nullish()
   .transform((value) => value || null);
 
+const tagName = z.string(TAG_MESSAGES.nameInvalid).transform((value, context) => {
+  const name = normalizeTagName(value);
+  if (name !== null) return name;
+  context.addIssue({ code: 'custom', message: TAG_MESSAGES.nameInvalid });
+  return z.NEVER;
+});
+
+// Por nome: a API cria as que faltam; a mesma tag com outra grafia vale uma vez só
+const tags = z
+  .array(tagName, TAG_MESSAGES.nameInvalid)
+  .optional()
+  .transform((names = []) =>
+    names.filter(
+      (name, index) => names.findIndex((other) => tagKey(other) === tagKey(name)) === index,
+    ),
+  )
+  .refine((names) => names.length <= MAX_TAGS_PER_TRANSACTION, TAG_MESSAGES.tooMany);
+
 const entryFields = {
   type: z.enum(ENTRY_TYPES),
   amount,
@@ -51,6 +73,7 @@ const entryFields = {
   description,
   accountId: z.uuid(TRANSACTION_MESSAGES.accountRequired),
   categoryId: z.uuid(TRANSACTION_MESSAGES.categoryRequired),
+  tags,
 };
 
 // accountId é a origem, como a conta da linha no extrato
@@ -61,6 +84,7 @@ const transferFields = {
   description,
   accountId: z.uuid(TRANSACTION_MESSAGES.fromAccountRequired),
   toAccountId: z.uuid(TRANSACTION_MESSAGES.toAccountRequired),
+  tags,
 };
 
 function withDistinctAccounts<T extends z.ZodObject<typeof transferFields>>(schema: T) {
@@ -144,6 +168,7 @@ const filters = {
     .transform((value) => value || undefined),
   accounts: commaList(z.uuid(filtersInvalid)),
   categories: commaList(z.uuid(filtersInvalid)),
+  tags: commaList(z.uuid(filtersInvalid)),
   types: commaList(z.enum(TRANSACTION_TYPES, filtersInvalid)),
   min: amountBound,
   max: amountBound,

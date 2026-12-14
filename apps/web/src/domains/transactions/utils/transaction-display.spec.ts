@@ -9,6 +9,7 @@ import {
   categoryDisplay,
   countLabel,
   dayTotalDisplay,
+  tagsDisplay,
 } from '@/domains/transactions/utils/transaction-display';
 
 const NBSP = ' ';
@@ -23,6 +24,7 @@ const EXPENSE: TransactionListItem = {
   category: { label: 'Alimentação', color: CATEGORY_COLORS.food },
   account: { id: 'checking', name: 'Conta corrente' },
   toAccount: null,
+  tags: [],
 };
 const INCOME: TransactionListItem = { ...EXPENSE, type: 'INCOME', amount: 105000 };
 const TRANSFER: TransactionListItem = {
@@ -82,5 +84,15 @@ describe('countLabel', () => {
     expect(countLabel(1, 'lançamento', 'lançamentos')).toBe('1 lançamento');
     expect(countLabel(0, 'lançamento', 'lançamentos')).toBe('0 lançamentos');
     expect(countLabel(44, 'lançamento', 'lançamentos')).toBe('44 lançamentos');
+  });
+});
+
+describe('tagsDisplay', () => {
+  const tag = (name: string) => ({ id: name, name });
+
+  it('mostra até 3 tags com # e conta o resto', () => {
+    expect(tagsDisplay({ tags: [] })).toBe('');
+    expect(tagsDisplay({ tags: [tag('namorada'), tag('viagem')] })).toBe('#namorada #viagem');
+    expect(tagsDisplay({ tags: ['a', 'b', 'c', 'd', 'e'].map(tag) })).toBe('#a #b #c +2');
   });
 });

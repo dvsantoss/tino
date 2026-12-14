@@ -12,7 +12,7 @@ vi.mock('@/domains/transactions/services/transactions', () => ({
 }));
 
 describe('useCreateTransaction', () => {
-  it('invalida contas (com o patrimônio), categorias, transações, orçamentos e a visão geral ao salvar', async () => {
+  it('invalida contas (com o patrimônio), categorias, transações, orçamentos, a visão geral e as tags ao salvar', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     vi.mocked(createTransaction).mockResolvedValue({
@@ -23,6 +23,7 @@ describe('useCreateTransaction', () => {
       description: 'Café',
       accountId: 'a',
       categoryId: 'c',
+      tags: [],
     });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -36,6 +37,7 @@ describe('useCreateTransaction', () => {
         date: '2026-11-21',
         accountId: 'a',
         categoryId: 'c',
+        tags: [],
       }),
     );
 
@@ -45,6 +47,7 @@ describe('useCreateTransaction', () => {
       ['transactions'],
       ['budgets'],
       ['dashboard'],
+      ['tags'],
     ]);
   });
 });

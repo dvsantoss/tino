@@ -6,6 +6,8 @@ import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import { TagInput } from '@/domains/tags/components/TagInput';
+import type { Tag } from '@/domains/tags/services/tags';
 import { CategoryChips } from '@/domains/transactions/components/CategoryChips';
 import { TypeToggle } from '@/domains/transactions/components/TypeToggle';
 import type { NewTransactionFormState } from '@/domains/transactions/hooks/useNewTransactionForm';
@@ -57,6 +59,7 @@ type NewTransactionFormProps = {
   form: NewTransactionFormState;
   accounts: Account[];
   categories: Category[];
+  knownTags: Tag[];
   titleId: string;
   amountRef: RefObject<HTMLInputElement | null>;
   createAnother: boolean;
@@ -64,11 +67,12 @@ type NewTransactionFormProps = {
   onCancel: () => void;
 };
 
-// Modal do NovaTransacao.dc.html, sem parcelamento, Repetir, Tags e regras
+// Modal do NovaTransacao.dc.html, sem parcelamento, Repetir e regras
 export function NewTransactionForm({
   form,
   accounts,
   categories,
+  knownTags,
   titleId,
   amountRef,
   createAnother,
@@ -137,6 +141,14 @@ export function NewTransactionForm({
         ) : (
           <CategoryField form={form} type={values.type} categories={categories} />
         )}
+
+        <TagInput
+          label="Tags"
+          value={values.tags}
+          tags={knownTags}
+          error={errors.tags}
+          onChange={(tags) => form.change('tags', tags)}
+        />
 
         {form.submitError && (
           <p role="alert" className="type-note text-alert">

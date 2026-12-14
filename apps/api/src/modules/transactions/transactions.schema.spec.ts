@@ -1,4 +1,4 @@
-import { TRANSACTION_MESSAGES } from '@repo/shared';
+import { TAG_MESSAGES, TRANSACTION_MESSAGES } from '@repo/shared';
 import { describe, expect, it } from 'vitest';
 import type { ZodType } from 'zod';
 
@@ -34,6 +34,7 @@ describe('createTransactionSchema', () => {
     expect(createTransactionSchema.parse({ ...VALID, description: '  Mercado ' })).toEqual({
       ...VALID,
       description: 'Mercado',
+      tags: [],
     });
     expect(createTransactionSchema.parse({ ...VALID, type: 'INCOME' }).type).toBe('INCOME');
   });
@@ -50,7 +51,10 @@ describe('createTransactionSchema', () => {
   });
 
   it('descarta campos extras', () => {
-    expect(createTransactionSchema.parse({ ...VALID, userId: 'x', note: 'y' })).toEqual(VALID);
+    expect(createTransactionSchema.parse({ ...VALID, userId: 'x', note: 'y' })).toEqual({
+      ...VALID,
+      tags: [],
+    });
   });
 
   it('recusa tipo ausente ou desconhecido', () => {
@@ -63,7 +67,10 @@ describe('createTransactionSchema', () => {
   });
 
   it('descarta o destino de uma receita ou despesa', () => {
-    expect(createTransactionSchema.parse({ ...VALID, toAccountId: TO_ACCOUNT_ID })).toEqual(VALID);
+    expect(createTransactionSchema.parse({ ...VALID, toAccountId: TO_ACCOUNT_ID })).toEqual({
+      ...VALID,
+      tags: [],
+    });
   });
 
   it.each([
@@ -128,6 +135,7 @@ describe('createTransactionSchema na transferência', () => {
     expect(createTransactionSchema.parse({ ...TRANSFER, categoryId: CATEGORY_ID })).toEqual({
       ...TRANSFER,
       description: undefined,
+      tags: [],
     });
   });
 
@@ -284,11 +292,33 @@ describe('statementFiltersSchema', () => {
   });
 });
 
+describe('tags no corpo', () => {
+  it('normaliza os nomes e tira os repetidos pela chave, mantendo a primeira grafia', () => {
+    const parsed = createTransactionSchema.parse({
+      ...VALID,
+      tags: ['#Viagem Recife', 'viágem-recife', 'namorada'],
+    });
+    expect(parsed.tags).toEqual(['Viagem-Recife', 'namorada']);
+  });
+
+  it('recusa nome inválido e mais de 10 tags', () => {
+    expect(errorOf(createTransactionSchema, { ...VALID, tags: ['a!'] })).toBe(
+      TAG_MESSAGES.nameInvalid,
+    );
+    expect(errorOf(createTransactionSchema, { ...VALID, tags: 'viagem' })).toBe(
+      TAG_MESSAGES.nameInvalid,
+    );
+    const eleven = Array.from({ length: 11 }, (_, index) => `t${index}`);
+    expect(errorOf(createTransactionSchema, { ...VALID, tags: eleven })).toBe(TAG_MESSAGES.tooMany);
+  });
+});
+
 describe('updateTransactionSchema', () => {
   it('aceita os campos da criação com a nota sem espaços nas pontas', () => {
     expect(updateTransactionSchema.parse({ ...VALID, note: '  Com a galera  ' })).toEqual({
       ...VALID,
       note: 'Com a galera',
+      tags: [],
     });
   });
 

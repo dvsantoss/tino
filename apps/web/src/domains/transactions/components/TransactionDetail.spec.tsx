@@ -66,6 +66,7 @@ function renderDetail({ isDesktop = true } = {}) {
         id="t1"
         accounts={ACCOUNTS}
         categories={CATEGORIES}
+        knownTags={[{ id: 'trip', name: 'Viagem-Recife', transactionCount: 3 }]}
         isDesktop={isDesktop}
         titleId="detail-title"
         {...props}
@@ -136,9 +137,40 @@ describe('TransactionDetail', () => {
       date: '2026-11-21',
       accountId: 'savings',
       categoryId: 'leisure',
+      tags: [],
       note: 'Pago no débito',
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('mostra as tags com "+ tag"; adiciona, remove e salva com o formulário', async () => {
+    service.getTransaction.mockResolvedValue({
+      ...DETAIL,
+      tags: [
+        { id: 'a', name: 'namorada' },
+        { id: 'b', name: 'trabalho' },
+      ],
+    });
+    service.updateTransaction.mockResolvedValue(DETAIL);
+    const { user } = renderDetail();
+
+    const group = await screen.findByRole('group', { name: 'Tags' });
+    expect(
+      within(group)
+        .getAllByRole('listitem')
+        .map((item) => item.firstChild?.textContent),
+    ).toEqual(['#namorada', '#trabalho']);
+
+    await user.click(within(group).getByRole('button', { name: 'Remover #trabalho' }));
+    await user.click(within(group).getByRole('button', { name: '+ tag' }));
+    const input = screen.getByRole('combobox', { name: 'Tags' });
+    expect(document.activeElement).toBe(input);
+    await user.type(input, 'viagem{ArrowDown}{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(service.updateTransaction.mock.calls[0]?.[1]).toMatchObject({
+      tags: ['namorada', 'Viagem-Recife'],
+    });
   });
 
   it('trocar o tipo limpa a categoria e só oferece as do novo tipo', async () => {
@@ -314,6 +346,7 @@ describe('TransactionDetail', () => {
         date: '2026-11-21',
         accountId: 'checking',
         toAccountId: 'card',
+        tags: [],
         note: null,
       });
     });

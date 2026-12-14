@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { monthPeriod, TRANSACTION_MESSAGES } from '@repo/shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +33,10 @@ function renderDialog(section: FilterSection, filters: Partial<StatementFilters>
       currentMonth={DECEMBER}
       accounts={ACCOUNTS}
       categories={CATEGORIES}
+      tags={[
+        { id: 'trip', name: 'viagem', transactionCount: 3 },
+        { id: 'work', name: 'trabalho', transactionCount: 1 },
+      ]}
       onApply={onApply}
       onClose={onClose}
     />,
@@ -68,6 +72,26 @@ describe('FiltersDialog', () => {
       types: ['EXPENSE'],
       minAmount: 5000,
     });
+  });
+
+  it('filtra por tags, na ordem de uso, e abre com o foco na seção', async () => {
+    const { onApply, user } = renderDialog('tag', { tagIds: ['work'] });
+
+    const section = screen.getByRole('group', { name: 'Tags' });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(section).getByLabelText('#viagem')),
+    );
+    expect(
+      within(section)
+        .getAllByRole('checkbox')
+        .map((box) => box.parentElement?.textContent),
+    ).toEqual(['#viagem', '#trabalho']);
+    expect(within(section).getByLabelText<HTMLInputElement>('#trabalho').checked).toBe(true);
+
+    await user.click(within(section).getByLabelText('#viagem'));
+    await user.click(applyButton());
+
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ tagIds: ['work', 'trip'] }));
   });
 
   it('troca de mês pelas setas', async () => {

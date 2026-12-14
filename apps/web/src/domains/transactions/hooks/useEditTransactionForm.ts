@@ -27,14 +27,19 @@ export function toEditValues(detail: TransactionDetail): EditTransactionValues {
     accountId: detail.account.id,
     toAccountId: transfer ? detail.toAccount.id : '',
     categoryId: transfer ? '' : detail.category.id,
+    tags: detail.tags.map(({ name }) => name),
     note: detail.note ?? '',
   };
 }
 
 function isSame(a: EditTransactionValues, b: EditTransactionValues): boolean {
-  return (Object.keys(a) as (keyof EditTransactionValues)[]).every(
-    (field) => a[field] === b[field],
-  );
+  return (Object.keys(a) as (keyof EditTransactionValues)[]).every((field) => {
+    const [left, right] = [a[field], b[field]];
+    // As tags são uma lista: iguais quando têm os mesmos nomes na mesma ordem
+    return Array.isArray(left) && Array.isArray(right)
+      ? left.join('\n') === right.join('\n')
+      : left === right;
+  });
 }
 
 // A API manda a mensagem do que recusou (conta arquivada, categoria do tipo errado, não encontrada)

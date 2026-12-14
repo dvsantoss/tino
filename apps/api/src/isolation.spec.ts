@@ -159,6 +159,25 @@ describe('isolamento entre usuários', () => {
     expect(await prisma.transaction.count({ where: { userId: ana.userId } })).toBe(1);
   });
 
+  it('cada um lista, renomeia e exclui só as próprias tags', async () => {
+    const [anaTag, biaTag] = await Promise.all(
+      [ana, bia].map((owner) =>
+        prisma.tag.create({ data: { userId: owner.userId, name: 'viagem', key: 'viagem' } }),
+      ),
+    );
+
+    const listed = await idsOf(await as(ana, 'GET', '/tags'), (json: { id: string }[]) => json);
+    const renamed = await as(ana, 'PUT', `/tags/${biaTag!.id}`, { name: 'invadida' });
+    const deleted = await as(ana, 'DELETE', `/tags/${biaTag!.id}`);
+
+    expect(listed).toEqual([anaTag!.id]);
+    expect(renamed.status).toBe(404);
+    expect(deleted.status).toBe(404);
+    expect(await prisma.tag.findUnique({ where: { id: biaTag!.id } })).toMatchObject({
+      name: 'viagem',
+    });
+  });
+
   it('cada um lê, grava e copia só os próprios orçamentos', async () => {
     const month = today().slice(0, 7);
     for (const owner of [ana, bia]) {

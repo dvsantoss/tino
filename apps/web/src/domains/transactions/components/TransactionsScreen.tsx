@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
+import { useTags } from '@/domains/tags/hooks/useTags';
 import { FiltersButton } from '@/domains/transactions/components/FiltersButton';
 import { FiltersDialog } from '@/domains/transactions/components/FiltersDialog';
 import type { FilterSection } from '@/domains/transactions/components/filters/sections';
@@ -45,6 +46,7 @@ export function TransactionsScreen() {
   // Opções do modal e nomes dos chips; o extrato não espera por elas
   const accounts = useAccounts();
   const categories = useCategories();
+  const tags = useTags();
   const list = useTransactionList(filters);
   const summary = useTransactionsSummary(filters);
 
@@ -81,6 +83,7 @@ export function TransactionsScreen() {
       id={detailId}
       accounts={accounts.data}
       categories={categories.data}
+      knownTags={tags.data ?? []}
       isDesktop={isDesktop}
       titleId={detailTitleId}
       onClose={close}
@@ -107,6 +110,7 @@ export function TransactionsScreen() {
           currentMonth={currentMonth}
           accounts={accounts.data ?? []}
           categories={categories.data ?? []}
+          tags={tags.data ?? []}
           isDesktop={isDesktop}
           onOpen={setOpenSection}
           onApply={apply}
@@ -157,6 +161,7 @@ export function TransactionsScreen() {
           currentMonth={currentMonth}
           accounts={accounts.data ?? []}
           categories={categories.data ?? []}
+          tags={tags.data ?? []}
           onApply={(next) => {
             apply(next);
             setOpenSection(null);

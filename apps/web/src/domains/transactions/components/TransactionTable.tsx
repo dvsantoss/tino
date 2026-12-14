@@ -7,6 +7,7 @@ import {
   amountDisplay,
   categoryDisplay,
   dayTotalDisplay,
+  tagsDisplay,
 } from '@/domains/transactions/utils/transaction-display';
 import { cn } from '@/shared/utils/cn';
 
@@ -78,6 +79,9 @@ export function TransactionTable({ days, openId, onOpen }: TransactionTableProps
                         {item.description}
                       </button>
                       {item.note && <span className="type-note text-muted">{item.note}</span>}
+                      {item.tags.length > 0 && (
+                        <span className="type-note text-muted">{tagsDisplay(item)}</span>
+                      )}
                     </div>
                   </td>
                   <td className="px-3 py-3">

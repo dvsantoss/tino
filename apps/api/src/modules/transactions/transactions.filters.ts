@@ -28,12 +28,13 @@ export async function buildStatementWhere(
     conditions.push(absoluteAmountIn(filters));
   }
 
-  const [categories, accounts, search] = await Promise.all([
+  const [categories, accounts, tags, search] = await Promise.all([
     filters.categories && categoryCondition(userId, filters.categories),
     filters.accounts && accountCondition(userId, filters.accounts, filters),
+    filters.tags && tagCondition(userId, filters.tags),
     filters.q && searchCondition(userId, filters.q, filters),
   ]);
-  for (const condition of [categories, accounts, search]) {
+  for (const condition of [categories, accounts, tags, search]) {
     if (condition) conditions.push(condition);
   }
 
@@ -58,6 +59,16 @@ async function categoryCondition(userId: string, ids: string[]): Promise<Where |
   });
   if (categories.length === 0) return undefined;
   return { categoryId: { in: categories.map(({ id }) => id) } };
+}
+
+// Alguma das tags; a ponta de saída da transferência também tem os vínculos
+async function tagCondition(userId: string, ids: string[]): Promise<Where | undefined> {
+  const tags = await prisma.tag.findMany({
+    where: { userId, id: { in: ids } },
+    select: { id: true },
+  });
+  if (tags.length === 0) return undefined;
+  return { tags: { some: { tagId: { in: tags.map(({ id }) => id) } } } };
 }
 
 // A linha da transferência é a ponta de saída: entra também pela conta de destino
@@ -87,7 +98,7 @@ async function accountCondition(
   return { OR: [{ accountId: { in: accountIds } }, { transferId: { in: transferIds } }] };
 }
 
-// Texto em descrição, nota ou categoria, ou valor até a casa digitada
+// Texto em descrição, nota, categoria ou tag, ou valor até a casa digitada
 async function searchCondition(
   userId: string,
   term: string,
@@ -120,7 +131,11 @@ async function findIdsByText(
   term: string,
   { from, to }: StatementFiltersInput,
 ): Promise<string[]> {
-  const escaped = foldSearchText(term).replace(/[!%_]/g, (char) => `${LIKE_ESCAPE}${char}`);
+  // "#viagem" acha a tag viagem: o # não faz parte do nome
+  const escaped = foldSearchText(term.replace(/^#+/, '')).replace(
+    /[!%_]/g,
+    (char) => `${LIKE_ESCAPE}${char}`,
+  );
   const pattern = `%${escaped}%`;
   const matches = (column: string) => Prisma.sql`${fold(column)} LIKE ${pattern} ESCAPE '!'`;
 
@@ -132,7 +147,11 @@ async function findIdsByText(
     WHERE t.user_id = ${userId}::uuid
       AND t.date BETWEEN ${from}::date AND ${to}::date
       AND (${matches('t.description')} OR ${matches('t.note')}
-        OR ${matches('c.name')} OR ${matches('p.name')})
+        OR ${matches('c.name')} OR ${matches('p.name')}
+        OR EXISTS (
+          SELECT 1 FROM transaction_tags tt JOIN tags g ON g.id = tt.tag_id
+          WHERE tt.transaction_id = t.id AND ${matches('g.name')}
+        ))
   `;
   return rows.map(({ id }) => id);
 }

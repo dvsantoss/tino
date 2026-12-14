@@ -14,6 +14,7 @@ function item(id: string, date: string): TransactionListItem {
     category: { label: 'Lazer', color: '#D9779C' },
     account: { id: 'checking', name: 'Conta corrente' },
     toAccount: null,
+    tags: [],
   };
 }
 

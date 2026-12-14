@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CATEGORY_COLORS, CATEGORY_MESSAGES } from '@repo/shared';
+import { CATEGORY_COLORS, CATEGORY_MESSAGES, TAG_MESSAGES } from '@repo/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,7 +17,20 @@ const service = vi.hoisted(() => ({
   getCategoryDetail: vi.fn(),
 }));
 
+const tagsService = vi.hoisted(() => ({
+  listTags: vi.fn(),
+  renameTag: vi.fn(),
+  deleteTag: vi.fn(),
+}));
+
 vi.mock('@/domains/categories/services/categories', () => service);
+vi.mock('@/domains/tags/services/tags', () => tagsService);
+
+const TAGS = [
+  { id: 'trip', name: 'viagem', transactionCount: 3 },
+  { id: 'work', name: 'trabalho', transactionCount: 1 },
+  { id: 'old', name: 'antiga', transactionCount: 0 },
+];
 
 function category(overrides: Partial<Category> & Pick<Category, 'id' | 'name'>): Category {
   return {
@@ -103,6 +116,7 @@ describe('CategoriesScreen', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service.listCategories.mockResolvedValue(ALL);
+    tagsService.listTags.mockResolvedValue(TAGS);
     // O painel completo tem os próprios testes; aqui basta um detalhe vazio
     service.getCategoryDetail.mockImplementation((id: string) =>
       Promise.resolve({
@@ -481,6 +495,104 @@ describe('CategoriesScreen', () => {
       await user.click(dialog().getByRole('button', { name: 'Excluir' }));
 
       expect(await screen.findByRole('region', { name: 'Detalhes de Moradia' })).toBeTruthy();
+    });
+  });
+
+  describe('aba Tags', () => {
+    function apiError(status: number, message: string): AxiosError {
+      const response = { status, data: { message } } as AxiosResponse;
+      return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, response);
+    }
+
+    async function openTags(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(await screen.findByRole('tab', { name: 'Tags · 3' }));
+      return within(screen.getByRole('list', { name: 'Tags' }));
+    }
+
+    it('lista as tags com a contagem, sem o painel da categoria', async () => {
+      const user = renderScreen();
+      const tags = await openTags(user);
+
+      expect(screen.getByRole('tab', { name: 'Tags · 3' }).getAttribute('aria-selected')).toBe(
+        'true',
+      );
+      expect(tags.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        '#viagem3RenomearExcluir',
+        '#trabalho1RenomearExcluir',
+        '#antiga0RenomearExcluir',
+      ]);
+      expect(screen.queryByRole('heading', { name: 'Moradia' })).toBeNull();
+    });
+
+    it('mostra o vazio sem tags', async () => {
+      tagsService.listTags.mockResolvedValue([]);
+      const user = renderScreen();
+
+      await user.click(await screen.findByRole('tab', { name: 'Tags · 0' }));
+
+      expect(screen.getByText(/Nenhuma tag ainda/)).toBeTruthy();
+    });
+
+    it('renomeia, e o nome de outra tag aparece como erro no campo', async () => {
+      tagsService.renameTag
+        .mockRejectedValueOnce(apiError(409, TAG_MESSAGES.nameTaken('trabalho')))
+        .mockResolvedValue({ id: 'trip', name: 'viagem-recife' });
+      const user = renderScreen();
+      const tags = await openTags(user);
+
+      await user.click(tags.getByRole('button', { name: 'Renomear #viagem' }));
+      const name = dialog().getByLabelText('Nome');
+      await user.clear(name);
+      await user.type(name, 'trabalho');
+      await user.click(dialog().getAllByRole('button', { name: 'Salvar' }).at(-1)!);
+
+      expect(await dialog().findByText('Já existe a tag #trabalho.')).toBeTruthy();
+
+      await user.clear(name);
+      await user.type(name, 'viagem recife');
+      await user.click(dialog().getAllByRole('button', { name: 'Salvar' }).at(-1)!);
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(tagsService.renameTag.mock.calls.at(-1)).toEqual(['trip', 'viagem-recife']);
+    });
+
+    it('não manda nome inválido para a API', async () => {
+      const user = renderScreen();
+      const tags = await openTags(user);
+
+      await user.click(tags.getByRole('button', { name: 'Renomear #viagem' }));
+      await user.clear(dialog().getByLabelText('Nome'));
+      await user.type(dialog().getByLabelText('Nome'), 'viagem!');
+      await user.click(dialog().getAllByRole('button', { name: 'Salvar' }).at(-1)!);
+
+      expect(dialog().getByText(TAG_MESSAGES.nameInvalid)).toBeTruthy();
+      expect(tagsService.renameTag).not.toHaveBeenCalled();
+    });
+
+    it('exclui depois de confirmar, avisando quantas transações perdem a tag', async () => {
+      tagsService.deleteTag.mockResolvedValue(undefined);
+      const user = renderScreen();
+      const tags = await openTags(user);
+
+      await user.click(tags.getByRole('button', { name: 'Excluir #viagem' }));
+
+      expect(dialog().getByText('Excluir #viagem?')).toBeTruthy();
+      expect(dialog().getByText('Ela sai de 3 transações; as transações continuam.')).toBeTruthy();
+      await user.click(dialog().getByRole('button', { name: 'Excluir' }));
+
+      await waitFor(() => expect(tagsService.deleteTag).toHaveBeenCalled());
+      expect(tagsService.deleteTag.mock.calls[0]?.[0]).toBe('trip');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('voltar a uma aba de categoria mostra as categorias de novo', async () => {
+      const user = renderScreen();
+      await openTags(user);
+
+      await user.click(screen.getByRole('tab', { name: 'Despesas · 3' }));
+
+      expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
+      expect(list().getByText('Moradia')).toBeTruthy();
     });
   });
 });

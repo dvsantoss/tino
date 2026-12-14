@@ -1,6 +1,8 @@
 import {
   addMonths,
   daysInMonth,
+  monthPeriod,
+  tagKey,
   makeIsoDate,
   parseIsoDate,
   toDbDate,
@@ -16,6 +18,7 @@ import {
   FUTURE_EXPENSES,
   SEED_EXTRA_INCOME_CATEGORIES,
   SEED_SUBCATEGORIES,
+  SEED_TAGS,
   type AccountKey,
 } from './fixtures.js';
 import { buildMonths } from './history.js';
@@ -162,6 +165,23 @@ export async function seed(
         ];
       });
       await tx.transaction.createMany({ data: futureRows });
+
+      // As duas pontas da transferência têm a mesma descrição e levam a tag juntas
+      const month = monthPeriod(todayIso);
+      for (const { name, descriptions } of SEED_TAGS) {
+        const tag = await tx.tag.create({ data: { userId, name, key: tagKey(name) } });
+        const tagged = await tx.transaction.findMany({
+          where: {
+            userId,
+            description: { in: descriptions },
+            date: { gte: toDbDate(month.start), lte: toDbDate(todayIso) },
+          },
+          select: { id: true },
+        });
+        await tx.transactionTag.createMany({
+          data: tagged.map(({ id }) => ({ transactionId: id, tagId: tag.id })),
+        });
+      }
 
       // Cada mês tem os próprios orçamentos; os do design se repetem nos 12 meses
       await tx.budget.createMany({

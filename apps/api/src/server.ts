@@ -6,6 +6,7 @@ import { budgetsRouter } from '@modules/budgets/budgets.routes.js';
 import { categoriesRouter } from '@modules/categories/categories.routes.js';
 import { dashboardRouter } from '@modules/dashboard/dashboard.routes.js';
 import { healthRouter } from '@modules/health/health.routes.js';
+import { tagsRouter } from '@modules/tags/tags.routes.js';
 import { transactionsRouter } from '@modules/transactions/transactions.routes.js';
 import { errorHandler } from '@shared/middlewares/error-handler.js';
 import { sameOrigin } from '@shared/middlewares/same-origin.js';
@@ -26,6 +27,7 @@ export function createServer() {
   app.use(categoriesRouter);
   app.use(budgetsRouter);
   app.use(transactionsRouter);
+  app.use(tagsRouter);
   app.use(dashboardRouter);
 
   app.use(errorHandler);

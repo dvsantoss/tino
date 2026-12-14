@@ -130,6 +130,7 @@ function recent(): DashboardRecent {
         note: null,
         category: { label: 'Alimentação', color: '#E0A44A' },
         account: { id: CHECKING.id, name: 'Conta corrente' },
+        tags: [],
         toAccount: null,
       },
     ],

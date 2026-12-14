@@ -7,6 +7,7 @@ import {
   amountDisplay,
   categoryDisplay,
   dayTotalDisplay,
+  tagsDisplay,
 } from '@/domains/transactions/utils/transaction-display';
 import { cn } from '@/shared/utils/cn';
 
@@ -42,6 +43,9 @@ export function TransactionList({ days, openId, onOpen }: TransactionListProps) 
                     <span className="type-note truncate text-muted">
                       {category.label} · {accountDisplay(item)}
                     </span>
+                    {item.tags.length > 0 && (
+                      <span className="type-note truncate text-muted">{tagsDisplay(item)}</span>
+                    )}
                   </span>
                   <span
                     className={cn(

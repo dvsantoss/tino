@@ -2,6 +2,7 @@ import type { Period } from '@repo/shared';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import type { Tag } from '@/domains/tags/services/tags';
 import { AddFilterChip, AppliedFilterChip } from '@/domains/transactions/components/FilterChip';
 import type { FilterSection } from '@/domains/transactions/components/filters/sections';
 import { PeriodChip } from '@/domains/transactions/components/PeriodChip';
@@ -10,6 +11,7 @@ import {
   accountsChipLabel,
   amountChipLabel,
   categoriesChipLabel,
+  tagsChipLabel,
   typesChipLabel,
 } from '@/domains/transactions/utils/filter-labels';
 import {
@@ -24,6 +26,7 @@ type StatementToolbarProps = {
   currentMonth: Period;
   accounts: Account[];
   categories: Category[];
+  tags: Tag[];
   isDesktop: boolean;
   onOpen: (section: FilterSection) => void;
   onApply: (filters: StatementFilters) => void;
@@ -45,6 +48,7 @@ export function StatementToolbar({
   currentMonth,
   accounts,
   categories,
+  tags,
   isDesktop,
   onOpen,
   onApply,
@@ -79,6 +83,13 @@ export function StatementToolbar({
       removeLabel: 'Remover filtro de valor',
       label: amountChipLabel(filters.minAmount, filters.maxAmount),
       cleared: { minAmount: null, maxAmount: null },
+    },
+    {
+      section: 'tag',
+      addLabel: '+ Tag',
+      removeLabel: 'Remover filtro de tag',
+      label: tagsChipLabel(filters.tagIds, tags),
+      cleared: { tagIds: [] },
     },
   ];
 
@@ -116,8 +127,8 @@ export function StatementToolbar({
               removeLabel={chip.removeLabel}
             />
           ) : (
-            // No celular, o valor fica só no modal, como no artboard
-            (isDesktop || chip.section !== 'amount') && (
+            // No celular, valor e tag ficam só no modal, como o valor no artboard
+            (isDesktop || (chip.section !== 'amount' && chip.section !== 'tag')) && (
               <AddFilterChip
                 key={chip.section}
                 label={chip.addLabel}

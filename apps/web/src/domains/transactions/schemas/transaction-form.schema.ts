@@ -45,6 +45,8 @@ export const entryFormFields = {
   date,
   accountId: z.string().min(1, TRANSACTION_MESSAGES.accountRequired),
   categoryId: z.string().min(1, TRANSACTION_MESSAGES.categoryRequired),
+  // Já normalizadas pelo campo de tags
+  tags: z.array(z.string()),
 };
 
 // accountId é a origem
@@ -55,6 +57,7 @@ export const transferFormFields = {
   date,
   accountId: z.string().min(1, TRANSACTION_MESSAGES.fromAccountRequired),
   toAccountId: z.string().min(1, TRANSACTION_MESSAGES.toAccountRequired),
+  tags: z.array(z.string()),
 };
 
 // O destino só é comparado depois de escolhido: vazio já tem a própria mensagem
@@ -83,6 +86,7 @@ export type TransactionFormValues = {
   accountId: string;
   toAccountId: string;
   categoryId: string;
+  tags: string[];
 };
 
 export type TransactionFormField = keyof TransactionFormValues;
@@ -102,5 +106,6 @@ export function toTransactionFormErrors(error: z.ZodError): TransactionFormError
     accountId: fieldErrors.accountId?.[0],
     toAccountId: fieldErrors.toAccountId?.[0],
     categoryId: fieldErrors.categoryId?.[0],
+    tags: fieldErrors.tags?.[0],
   };
 }

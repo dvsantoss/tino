@@ -46,6 +46,7 @@ export function useNewTransactionForm({
     accountId: initialAccountId,
     toAccountId: '',
     categoryId: '',
+    tags: [],
   }));
   const [errors, setErrors] = useState<TransactionFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export function useNewTransactionForm({
       onClose();
       return;
     }
-    // Mantém tipo, contas e data para o próximo lançamento
+    // Mantém tipo, contas, data e tags para o próximo lançamento
     setValues((current) => ({ ...current, amount: '', description: '', categoryId: '' }));
     setSaved(true);
     onSavedAgain?.();

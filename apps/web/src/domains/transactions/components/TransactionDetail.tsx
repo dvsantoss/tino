@@ -5,6 +5,9 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
+import { TagChips } from '@/domains/tags/components/TagChips';
+import { TagInput } from '@/domains/tags/components/TagInput';
+import type { Tag } from '@/domains/tags/services/tags';
 import { CategoryHistory } from '@/domains/transactions/components/CategoryHistory';
 import { TypeToggle } from '@/domains/transactions/components/TypeToggle';
 import { useDeleteTransaction } from '@/domains/transactions/hooks/useDeleteTransaction';
@@ -42,6 +45,8 @@ type TransactionDetailProps = {
   // Ausentes enquanto carregam: o detalhe espera por elas para montar as listas
   accounts: Account[] | undefined;
   categories: Category[] | undefined;
+  // Só sugestões do campo de tags: o detalhe não espera por elas
+  knownTags: Tag[];
   isDesktop: boolean;
   titleId: string;
   onClose: () => void;
@@ -126,6 +131,7 @@ function DetailForm({
   detail,
   accounts,
   categories,
+  knownTags,
   isDesktop,
   titleId,
   onClose,
@@ -336,6 +342,8 @@ function DetailForm({
             </>
           )}
 
+          <TagsField form={form} knownTags={knownTags} />
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor="detail-note" className="text-[13px] text-muted">
               Nota
@@ -525,6 +533,61 @@ function DateInput({ form }: { form: EditTransactionFormState }) {
         className="absolute inset-0 cursor-pointer opacity-0"
       />
     </label>
+  );
+}
+
+// Etiquetas e "+ tag", como no artboard; o "+ tag" abre o campo com sugestões
+function TagsField({ form, knownTags }: { form: EditTransactionFormState; knownTags: Tag[] }) {
+  const [editing, setEditing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { values, errors } = form;
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  if (editing) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="detail-tags" className="text-[13px] text-muted">
+          Tags
+        </label>
+        <TagInput
+          id="detail-tags"
+          inputRef={inputRef}
+          value={values.tags}
+          tags={knownTags}
+          error={errors.tags}
+          onChange={(tags) => form.change('tags', tags)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div role="group" aria-labelledby="detail-tags-label" className="flex flex-col gap-1.5">
+      <span id="detail-tags-label" className="text-[13px] text-muted">
+        Tags
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        <TagChips
+          tags={values.tags.map((name) => ({ name }))}
+          onRemove={(name) =>
+            form.change(
+              'tags',
+              values.tags.filter((tag) => tag !== name),
+            )
+          }
+        />
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="focus-ring h-7.5 border border-dashed border-mist bg-surface px-2.5 text-[13px] text-muted"
+        >
+          + tag
+        </button>
+      </div>
+    </div>
   );
 }
 

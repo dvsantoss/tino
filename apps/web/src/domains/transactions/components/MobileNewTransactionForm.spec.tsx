@@ -33,6 +33,7 @@ function renderPanel(accounts = [CHECKING, CARD]) {
       <NewTransactionPanel
         accounts={accounts}
         categories={[LEISURE, SHOWS, SALARY]}
+        knownTags={[{ id: 'trip', name: 'viagem', transactionCount: 1 }]}
         initialAccountId="checking"
         titleId="title"
         // Marcado no desktop, não vale no celular
@@ -132,6 +133,8 @@ describe('MobileNewTransactionForm', () => {
     await user.type(screen.getByLabelText('Descrição'), 'Show');
     await user.click(screen.getByRole('button', { name: /^Categoria/ }));
     await user.click(screen.getByRole('button', { name: 'Lazer › Shows' }));
+    await user.click(screen.getByRole('combobox', { name: 'Tags' }));
+    await user.click(screen.getByRole('option', { name: '#viagem' }));
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -142,6 +145,7 @@ describe('MobileNewTransactionForm', () => {
       date: '2026-11-22',
       accountId: 'checking',
       categoryId: 'shows',
+      tags: ['viagem'],
     });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
@@ -190,6 +194,7 @@ describe('MobileNewTransactionForm', () => {
         date: '2026-11-22',
         accountId: 'checking',
         toAccountId: 'reserve',
+        tags: [],
       });
     });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   accountsChipLabel,
+  tagsChipLabel,
   amountChipLabel,
   categoriesChipLabel,
   periodChipLabel,
@@ -47,5 +48,19 @@ describe('textos dos chips', () => {
     expect(amountChipLabel(5050, null)).toBe('Valor: a partir de R$ 50,50');
     expect(amountChipLabel(null, 20000)).toBe('Valor: até R$ 200');
     expect(amountChipLabel(null, null)).toBeNull();
+  });
+});
+
+describe('tagsChipLabel', () => {
+  const TAGS = [
+    { id: 't1', name: 'viagem' },
+    { id: 't2', name: 'namorada' },
+  ];
+
+  it('mostra a tag com # ou a quantidade, só com as conhecidas', () => {
+    expect(tagsChipLabel([], TAGS)).toBeNull();
+    expect(tagsChipLabel(['x'], TAGS)).toBeNull();
+    expect(tagsChipLabel(['t1', 'x'], TAGS)).toBe('Tag: #viagem');
+    expect(tagsChipLabel(['t1', 't2'], TAGS)).toBe('Tag: 2 tags');
   });
 });

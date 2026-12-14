@@ -31,6 +31,7 @@ const CATEGORIES = [LEISURE, SHOWS, HEALTH, SALARY];
 const NOW = new Date('2026-11-22T15:00:00Z');
 
 const RESERVE = account({ id: 'reserve', name: 'Reserva' });
+const KNOWN_TAGS = [{ id: 'trip', name: 'Viagem-Recife', transactionCount: 2 }];
 
 function renderPanel(
   props: Partial<{
@@ -47,6 +48,7 @@ function renderPanel(
       <NewTransactionPanel
         accounts={props.accounts ?? [CHECKING, CARD]}
         categories={props.categories ?? CATEGORIES}
+        knownTags={KNOWN_TAGS}
         initialAccountId="checking"
         titleId="title"
         createAnother={props.createAnother ?? false}
@@ -133,6 +135,8 @@ describe('NewTransactionForm (desktop)', () => {
     await user.selectOptions(screen.getByLabelText('Conta'), 'card');
     await user.click(screen.getByRole('button', { name: 'Ontem' }));
     await user.click(chip('Categoria', 'Lazer'));
+    // A tag existente com outra grafia e uma nova
+    await user.type(screen.getByRole('combobox', { name: 'Tags' }), 'viagem-recife{Enter}show,');
 
     await user.click(screen.getByRole('button', { name: /Salvar/ }));
 
@@ -143,6 +147,7 @@ describe('NewTransactionForm (desktop)', () => {
       date: '2026-11-21',
       accountId: 'card',
       categoryId: 'leisure',
+      tags: ['Viagem-Recife', 'show'],
     });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(window.localStorage.getItem(LAST_ACCOUNT_STORAGE_KEY)).toBe('card');
@@ -223,7 +228,7 @@ describe('NewTransactionForm (desktop)', () => {
     expect(service.createTransaction.mock.calls[0]?.[0]).toMatchObject({ date: '2026-10-05' });
   });
 
-  it('com "Criar outra", mantém tipo, conta e data, limpa o resto e avisa', async () => {
+  it('com "Criar outra", mantém tipo, conta, data e tags, limpa o resto e avisa', async () => {
     const { user, onClose } = renderPanel({ createAnother: true });
     await user.click(typeButton('Receita'));
     await user.type(amountInput(), '5000');
@@ -231,10 +236,12 @@ describe('NewTransactionForm (desktop)', () => {
     await user.selectOptions(screen.getByLabelText('Conta'), 'card');
     await user.click(screen.getByRole('button', { name: 'Ontem' }));
     await user.click(chip('Categoria', 'Salário'));
+    await user.type(screen.getByRole('combobox', { name: 'Tags' }), 'bonus{Enter}');
 
     await user.click(screen.getByRole('button', { name: /Salvar/ }));
 
     expect(await screen.findByText(SAVED_MESSAGE)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Remover #bonus' })).toBeDefined();
     expect(onClose).not.toHaveBeenCalled();
     expect((amountInput() as HTMLInputElement).value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Descrição').value).toBe('');
@@ -346,6 +353,7 @@ describe('NewTransactionForm (desktop)', () => {
         date: '2026-11-22',
         accountId: 'checking',
         toAccountId: 'reserve',
+        tags: [],
       });
     });
 
