@@ -11,14 +11,15 @@ export type DialogProps = {
   // Esc (ou o voltar do Android): preventDefault mantém aberto, para perguntar antes de fechar
   onCancel?: (event: SyntheticEvent<HTMLDialogElement>) => void;
   labelledBy: string;
-  // lg: o modal de cópia de orçamento (760px); o cn não resolve max-w conflitantes
-  size?: 'md' | 'lg';
+  // lg: o modal de cópia de orçamento (760px); xl: a conferência da importação (1180px).
+  // O cn não resolve max-w conflitantes
+  size?: 'md' | 'lg' | 'xl';
   className?: string;
   children: ReactNode;
 };
 
 // <dialog> nativo em modo modal: o navegador deixa o fundo inerte, fecha no Esc e devolve o foco
-const SIZE_CLASSES = { md: 'max-w-150', lg: 'max-w-190' } as const;
+const SIZE_CLASSES = { md: 'max-w-150', lg: 'max-w-190', xl: 'max-w-295' } as const;
 
 export function Dialog({
   open,
