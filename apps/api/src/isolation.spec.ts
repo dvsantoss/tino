@@ -312,4 +312,54 @@ describe('isolamento entre usuários', () => {
       expect(body.peak).toMatchObject({ amount: 1000, description: 'Feira' });
     }
   });
+
+  it('importa, confere duplicadas, lê e desfaz só com a própria conta, categoria e lote', async () => {
+    const row = { date: today(), amount: -1000, description: 'Feira' };
+    const importBody = (accountId: string, categoryId: string) => ({
+      accountId,
+      fileName: 'extrato.csv',
+      keepBalance: true,
+      tags: [],
+      rows: [{ ...row, line: 2, categoryId, note: null }],
+    });
+    const biaBatch = await prisma.importBatch.create({
+      data: {
+        userId: bia.userId,
+        accountId: bia.accountId,
+        fileName: 'dela.csv',
+        transactionCount: 1,
+        balanceAdjustment: 1000,
+      },
+    });
+    await prisma.transaction.update({
+      where: { id: bia.transactionId },
+      data: { importBatchId: biaBatch.id },
+    });
+
+    const attempts: [string, string, unknown?][] = [
+      ['POST', '/imports/duplicates', { accountId: bia.accountId, rows: [row] }],
+      ['POST', '/imports', importBody(bia.accountId, ana.categoryId)],
+      ['POST', '/imports', importBody(ana.accountId, bia.categoryId)],
+      ['GET', `/imports/${biaBatch.id}`],
+      ['DELETE', `/imports/${biaBatch.id}`],
+    ];
+    for (const [method, path, body] of attempts) {
+      const response = await as(ana, method, path, body);
+      expect(response.status, `${method} ${path}`).toBe(404);
+    }
+
+    // A duplicada de Ana não enxerga a transação igual de Bia
+    const own = await as(ana, 'POST', '/imports/duplicates', {
+      accountId: ana.accountId,
+      rows: [{ ...row, description: 'outra coisa' }],
+    });
+    expect(await own.json()).toEqual({ duplicates: [] });
+
+    expect(await prisma.importBatch.count({ where: { userId: ana.userId } })).toBe(0);
+    expect(await prisma.transaction.count({ where: { userId: ana.userId } })).toBe(1);
+    expect(await prisma.importBatch.findUnique({ where: { id: biaBatch.id } })).not.toBeNull();
+    expect(
+      await prisma.transaction.findUnique({ where: { id: bia.transactionId } }),
+    ).not.toBeNull();
+  });
 });
