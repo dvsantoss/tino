@@ -1,9 +1,15 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useAccounts } from '@/domains/accounts/hooks/useAccounts';
 import { useCategories } from '@/domains/categories/hooks/useCategories';
+import { ImportBatchChip } from '@/domains/imports/components/ImportBatchChip';
+import { ImportButton } from '@/domains/imports/components/ImportButton';
+import { ImportDialog } from '@/domains/imports/components/ImportDialog';
+import { UndoImportDialog } from '@/domains/imports/components/UndoImportDialog';
+import { useImportBatch } from '@/domains/imports/hooks/useImportBatch';
+import type { ImportBatch } from '@/domains/imports/services/imports';
 import { useTags } from '@/domains/tags/hooks/useTags';
 import { FiltersButton } from '@/domains/transactions/components/FiltersButton';
 import { FiltersDialog } from '@/domains/transactions/components/FiltersDialog';
@@ -33,13 +39,23 @@ import {
 import { Button } from '@/shared/components/Button';
 import { Topbar } from '@/shared/components/layout/Topbar';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { isNotFoundError } from '@/shared/lib/not-found';
 
 const DESKTOP_QUERY = '(min-width: 768px)';
 
 export function TransactionsScreen() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
-  const { filters, currentMonth, apply, clear, setSearch, detailId, openDetail, closeDetail } =
-    useStatementFilters();
+  const {
+    filters,
+    currentMonth,
+    apply,
+    replace,
+    clear,
+    setSearch,
+    detailId,
+    openDetail,
+    closeDetail,
+  } = useStatementFilters();
   const detailRef = useRef<TransactionDetailHandle>(null);
   const detailTitleId = useId();
   const [openSection, setOpenSection] = useState<FilterSection | null>(null);
@@ -49,6 +65,17 @@ export function TransactionsScreen() {
   const tags = useTags();
   const list = useTransactionList(filters);
   const summary = useTransactionsSummary(filters);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [undoTarget, setUndoTarget] = useState<ImportBatch | null>(null);
+  const batch = useImportBatch(filters.importBatchId);
+  // O período só estava na URL por causa do lote: sem ele, volta o mês atual
+  const withoutBatch = { ...filters, importBatchId: null, period: currentMonth };
+
+  // Lote desfeito, de outro usuário ou inexistente: o parâmetro sai calado, como o do detalhe
+  const batchNotFound = isNotFoundError(batch.error);
+  useEffect(() => {
+    if (batchNotFound) replace({ ...filters, importBatchId: null, period: currentMonth });
+  }, [batchNotFound, filters, currentMonth, replace]);
 
   // Falha só no "Carregar mais" não derruba a tela: as páginas carregadas continuam
   const isError = (list.isError && !list.isFetchNextPageError) || summary.isError;
@@ -100,6 +127,7 @@ export function TransactionsScreen() {
           actions={
             <>
               <FiltersButton onClick={() => setOpenSection('period')} />
+              <ImportButton onClick={() => setIsImportOpen(true)} />
               <NewTransactionButton />
             </>
           }
@@ -116,6 +144,16 @@ export function TransactionsScreen() {
           onApply={apply}
           onClear={clear}
           onSearch={setSearch}
+          importChip={
+            filters.importBatchId && (
+              <ImportBatchChip
+                batch={batch.data}
+                isDesktop={isDesktop}
+                onRemove={() => apply(withoutBatch)}
+                onUndo={() => batch.data && setUndoTarget(batch.data)}
+              />
+            )
+          }
         />
 
         {isPending && (
@@ -152,6 +190,12 @@ export function TransactionsScreen() {
             onLoadMore={() => void list.fetchNextPage()}
             openId={detailId}
             onOpen={requestOpen}
+            // Ninguém tem transação em nenhuma conta, nem nas arquivadas
+            isFirstUse={
+              accounts.data !== undefined &&
+              accounts.data.every((account) => account.lastTransactionDate === null)
+            }
+            onImport={() => setIsImportOpen(true)}
           />
         )}
 
@@ -167,6 +211,21 @@ export function TransactionsScreen() {
             setOpenSection(null);
           }}
           onClose={() => setOpenSection(null)}
+        />
+
+        <ImportDialog
+          open={isImportOpen}
+          onClose={() => setIsImportOpen(false)}
+          accounts={accounts.data ?? []}
+          categories={categories.data}
+          knownTags={tags.data ?? []}
+          isDesktop={isDesktop}
+        />
+
+        <UndoImportDialog
+          batch={undoTarget}
+          onClose={() => setUndoTarget(null)}
+          onUndone={() => replace(withoutBatch)}
         />
       </div>
 
@@ -205,6 +264,8 @@ type StatementContentProps = {
   onLoadMore: () => void;
   openId: string | null;
   onOpen: (id: string) => void;
+  isFirstUse: boolean;
+  onImport: () => void;
 };
 
 function StatementContent({
@@ -220,8 +281,14 @@ function StatementContent({
   onLoadMore,
   openId,
   onOpen,
+  isFirstUse,
+  onImport,
 }: StatementContentProps) {
   if (items.length === 0) {
+    // Sem nenhuma transação, o caminho é importar; com histórico, o mês vazio ou "nada encontrado"
+    if (isFirstUse && !hasNarrowingFilters(filters)) {
+      return <TransactionsEmptyState period={filters.period} onImport={onImport} />;
+    }
     // Só o mês inteiro sem outros filtros é "o mês vazio"; o resto é "nada encontrado"
     const isPlainMonth = isFullMonth(filters.period) && !hasNarrowingFilters(filters);
     return (
