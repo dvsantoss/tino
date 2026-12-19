@@ -19,6 +19,8 @@ export type StatementFilters = {
   // Centavos sem sinal
   minAmount: number | null;
   maxAmount: number | null;
+  // Lote de importação; vem do "Ver no extrato", sem seção no modal Filtros
+  importBatchId: string | null;
 };
 
 // Nomes na URL em pt-BR, como a rota: o usuário vê e compartilha
@@ -32,6 +34,7 @@ export const FILTER_PARAMS = {
   types: 'tipo',
   min: 'min',
   max: 'max',
+  importBatch: 'importacao',
 } as const;
 
 // A transação aberta no detalhe; mora na URL ao lado dos filtros
@@ -57,6 +60,7 @@ export function defaultFilters(currentMonth: Period): StatementFilters {
     types: [],
     minAmount: null,
     maxAmount: null,
+    importBatchId: null,
   };
 }
 
@@ -89,6 +93,7 @@ export function parseStatementFilters(
     ),
     minAmount: isRangeValid ? min : null,
     maxAmount: isRangeValid ? max : null,
+    importBatchId: parseSingleId(read(FILTER_PARAMS.importBatch)),
   };
 }
 
@@ -109,6 +114,10 @@ function splitList(text: string): string[] {
 
 function parseIds(text: string): string[] {
   return splitList(text).filter((id) => UUID.test(id));
+}
+
+function parseSingleId(text: string): string | null {
+  return UUID.test(text) ? text : null;
 }
 
 function parseAmount(text: string): number | null {
@@ -146,6 +155,7 @@ export function serializeStatementFilters(
   add(FILTER_PARAMS.types, filters.types.map((type) => TYPE_SLUGS[type]).join(','));
   if (filters.minAmount !== null) add(FILTER_PARAMS.min, formatAmountParam(filters.minAmount));
   if (filters.maxAmount !== null) add(FILTER_PARAMS.max, formatAmountParam(filters.maxAmount));
+  add(FILTER_PARAMS.importBatch, filters.importBatchId ?? '');
   add(DETAIL_PARAM, detailId ?? '');
 
   // A vírgula das listas fica legível; o resto é codificado
@@ -177,7 +187,8 @@ export function hasNarrowingFilters(filters: StatementFilters): boolean {
     filters.tagIds.length > 0 ||
     filters.types.length > 0 ||
     filters.minAmount !== null ||
-    filters.maxAmount !== null
+    filters.maxAmount !== null ||
+    filters.importBatchId !== null
   );
 }
 
@@ -196,6 +207,7 @@ export type StatementQuery = {
   types?: string;
   min?: number;
   max?: number;
+  importBatch?: string;
 };
 
 // Os nomes da API, em inglês; o que está vazio não vai
@@ -211,5 +223,6 @@ export function toStatementQuery(filters: StatementFilters): StatementQuery {
     types: list(filters.types),
     min: filters.minAmount ?? undefined,
     max: filters.maxAmount ?? undefined,
+    importBatch: filters.importBatchId ?? undefined,
   };
 }

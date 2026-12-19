@@ -16,6 +16,8 @@ export type StatementFiltersState = {
   filters: StatementFilters;
   currentMonth: Period;
   apply: (next: StatementFilters) => void;
+  // Sem passo no histórico: tirar um parâmetro que deixou de valer
+  replace: (next: StatementFilters) => void;
   clear: () => void;
   setSearch: (search: string) => void;
   // Transação aberta no detalhe (?transacao=), só um uuid
@@ -53,6 +55,7 @@ export function useStatementFilters(): StatementFiltersState {
     filters,
     currentMonth,
     apply: (next) => navigate(next, 'push'),
+    replace: (next) => navigate(next, 'replace'),
     clear: () => navigate(defaultFilters(currentMonth), 'push'),
     // Cada pausa na digitação não vira um passo do voltar
     setSearch: (search) => navigate({ ...filters, search }, 'replace'),
