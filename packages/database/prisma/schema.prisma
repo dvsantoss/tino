@@ -44,11 +44,12 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  accounts     Account[]
-  categories   Category[]
-  transactions Transaction[]
-  budgets      Budget[]
-  tags         Tag[]
+  accounts      Account[]
+  categories    Category[]
+  transactions  Transaction[]
+  budgets       Budget[]
+  tags          Tag[]
+  importBatches ImportBatch[]
 
   @@map("users")
 }
@@ -65,8 +66,9 @@ model Account {
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+  importBatches ImportBatch[]
 
   @@index([userId])
   @@map("accounts")
@@ -94,30 +96,34 @@ model Category {
 }
 
 model Transaction {
-  id          String          @id @default(uuid(7)) @db.Uuid
-  userId      String          @map("user_id") @db.Uuid
-  accountId   String          @map("account_id") @db.Uuid
-  categoryId  String?         @map("category_id") @db.Uuid
-  type        TransactionType
-  amount      Int
+  id            String          @id @default(uuid(7)) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  accountId     String          @map("account_id") @db.Uuid
+  categoryId    String?         @map("category_id") @db.Uuid
+  type          TransactionType
+  amount        Int
   // Só o dia, sem hora nem fuso
-  date        DateTime        @db.Date
-  description String
-  note        String?
+  date          DateTime        @db.Date
+  description   String
+  note          String?
   // As duas pontas de uma transferência compartilham este id
-  transferId  String?         @map("transfer_id") @db.Uuid
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
+  transferId    String?         @map("transfer_id") @db.Uuid
+  // Lote da importação de onde veio; nulo nas lançadas à mão
+  importBatchId String?         @map("import_batch_id") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account  Account   @relation(fields: [accountId], references: [id], onDelete: NoAction)
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: NoAction)
-  tags     TransactionTag[]
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account          @relation(fields: [accountId], references: [id], onDelete: NoAction)
+  category    Category?        @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  importBatch ImportBatch?     @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  tags        TransactionTag[]
 
   @@index([userId, date])
   @@index([accountId, date])
   @@index([categoryId])
   @@index([transferId])
+  @@index([importBatchId])
   @@map("transactions")
 }
 
@@ -150,6 +156,26 @@ model TransactionTag {
   @@id([transactionId, tagId])
   @@index([tagId])
   @@map("transaction_tags")
+}
+
+// Uma carga de arquivo .csv; desfazer apaga as transações dele e devolve o ajuste ao saldo inicial
+model ImportBatch {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  accountId         String   @map("account_id") @db.Uuid
+  fileName          String   @map("file_name")
+  // Quantas transações foram gravadas; as excluídas depois à mão não descontam
+  transactionCount  Int      @map("transaction_count")
+  // Somado ao saldo inicial na importação (0 sem "Manter o saldo"); desfazer subtrai
+  balanceAdjustment Int      @map("balance_adjustment")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@map("import_batches")
 }
 
 model Budget {
