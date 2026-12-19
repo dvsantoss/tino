@@ -36,6 +36,12 @@ const navigation = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
+const imports = vi.hoisted(() => ({
+  checkDuplicates: vi.fn(),
+  createImport: vi.fn(),
+  getImportBatch: vi.fn(),
+  undoImport: vi.fn(),
+}));
 const options = vi.hoisted(() => ({
   listAccounts: vi.fn(),
   listCategories: vi.fn(),
@@ -43,6 +49,7 @@ const options = vi.hoisted(() => ({
 }));
 
 vi.mock('@/domains/transactions/services/transactions', () => service);
+vi.mock('@/domains/imports/services/imports', () => imports);
 vi.mock('@/domains/accounts/services/accounts', () => ({ listAccounts: options.listAccounts }));
 vi.mock('@/domains/categories/services/categories', () => ({
   listCategories: options.listCategories,
@@ -308,6 +315,7 @@ describe('TransactionsScreen', () => {
 
   it('no mês vazio, oferece lançar a primeira, também no celular', async () => {
     media.isDesktop = false;
+    options.listAccounts.mockResolvedValue([{ ...NUBANK, lastTransactionDate: '2026-10-02' }]);
     service.listTransactions.mockResolvedValue(page([]));
     service.getTransactionsSummary.mockResolvedValue({ ...SUMMARY, days: [] });
     const { user } = renderScreen();
@@ -669,6 +677,101 @@ describe('TransactionsScreen', () => {
       expect(screen.getByRole('dialog')).toBeTruthy();
       expect(screen.queryByRole('complementary')).toBeNull();
       expect(await screen.findByRole('button', { name: /Supermercado/ })).toBeTruthy();
+    });
+  });
+
+  describe('importação', () => {
+    const BATCH_ID = '0192f2c0-0000-7000-8000-0000000000b1';
+    const BATCH = {
+      id: BATCH_ID,
+      fileName: 'nov.csv',
+      account: { id: CHECKING_ID, name: 'Nubank' },
+      transactionCount: 3,
+      remainingCount: 3,
+      firstDate: '2026-10-05',
+      lastDate: '2026-11-20',
+      createdAt: '2026-11-25T12:00:00.000Z',
+    };
+
+    function openDialog() {
+      return document.querySelector('dialog[open]');
+    }
+
+    it('sem nenhuma transação, oferece importar um CSV, que abre o modal', async () => {
+      service.listTransactions.mockResolvedValue(page([]));
+      service.getTransactionsSummary.mockResolvedValue({ ...SUMMARY, days: [] });
+      const { user } = renderScreen();
+
+      expect(await screen.findByRole('heading', { name: 'Ainda sem transações?' })).toBeTruthy();
+      expect(screen.queryByText('Nenhuma transação em novembro.')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Importe um CSV' }));
+
+      expect(openDialog()?.textContent).toContain('Escolha a conta para continuar');
+    });
+
+    it('"Importar" na topbar abre o modal na etapa 1', async () => {
+      const { user } = renderScreen();
+      await screen.findByText('Supermercado');
+
+      // Desktop e celular: os dois botões estão no DOM, um escondido por CSS
+      await user.click(screen.getAllByRole('button', { name: 'Importar' })[0]!);
+
+      expect(openDialog()?.querySelector('[aria-current="step"]')?.textContent).toContain(
+        'Arquivo',
+      );
+    });
+
+    it('filtra pelo lote da URL, com o chip, e o "×" volta ao mês atual sem o lote', async () => {
+      navigation.params = new URLSearchParams(
+        `de=2026-10-05&ate=2026-11-20&importacao=${BATCH_ID}`,
+      );
+      imports.getImportBatch.mockResolvedValue(BATCH);
+      const { user } = renderScreen();
+
+      expect(await screen.findByText('Importação: nov.csv')).toBeTruthy();
+      expect(service.listTransactions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          importBatchId: BATCH_ID,
+          period: { start: '2026-10-05', end: '2026-11-20' },
+        }),
+        0,
+      );
+      await user.click(screen.getByRole('button', { name: 'Remover filtro de importação' }));
+
+      expect(navigation.push).toHaveBeenCalledWith('/transacoes', { scroll: false });
+    });
+
+    it('lote inexistente sai da URL calado', async () => {
+      navigation.params = new URLSearchParams(`importacao=${BATCH_ID}`);
+      imports.getImportBatch.mockRejectedValue(
+        new AxiosError('404', '404', undefined, undefined, {
+          status: 404,
+          data: { message: 'Importação não encontrada.' },
+        } as AxiosResponse),
+      );
+      renderScreen();
+
+      await waitFor(() =>
+        expect(navigation.replace).toHaveBeenCalledWith('/transacoes', { scroll: false }),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('desfaz o lote pelo chip, com confirmação no modal, e tira o lote da URL', async () => {
+      navigation.params = new URLSearchParams(`importacao=${BATCH_ID}`);
+      imports.getImportBatch.mockResolvedValue(BATCH);
+      imports.undoImport.mockResolvedValue({ removedCount: 3, initialBalance: 0 });
+      const { user } = renderScreen();
+
+      await screen.findByText('Importação: nov.csv');
+      await user.click(screen.getByRole('button', { name: 'Desfazer importação' }));
+      const dialog = openDialog() as HTMLElement;
+      expect(dialog.textContent).toContain('Desfazer a importação de 3 transações?');
+      await user.click(within(dialog).getByRole('button', { name: 'Desfazer importação' }));
+
+      expect(await within(dialog).findByText('Importação desfeita')).toBeTruthy();
+      expect(imports.undoImport).toHaveBeenCalledWith(BATCH_ID, expect.anything());
+      expect(navigation.replace).toHaveBeenCalledWith('/transacoes', { scroll: false });
     });
   });
 });

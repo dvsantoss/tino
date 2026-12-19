@@ -33,7 +33,10 @@ const FULL: StatementFilters = {
   types: ['EXPENSE', 'TRANSFER'],
   minAmount: 5050,
   maxAmount: 20000,
+  importBatchId: null,
 };
+
+const BATCH = '0192f2c0-0000-7000-8000-000000000005';
 
 describe('parseStatementFilters', () => {
   it('sem parâmetros, é o mês atual sem filtros', () => {
@@ -99,6 +102,28 @@ describe('serializeStatementFilters', () => {
       DECEMBER,
     );
     expect(parse(query).search).toBe('R$ 66,60 & cia');
+  });
+});
+
+describe('lote de importação', () => {
+  it('lê um uuid só e ignora o malformado', () => {
+    expect(parse(`importacao=${BATCH}`).importBatchId).toBe(BATCH);
+    expect(parse(`importacao=${BATCH},${BATCH}`).importBatchId).toBeNull();
+    expect(parse('importacao=abc').importBatchId).toBeNull();
+  });
+
+  it('vai e volta na URL, estreita o extrato e vai para a API', () => {
+    const filters = {
+      ...defaultFilters(DECEMBER),
+      period: { start: '2026-10-05', end: '2026-11-20' },
+      importBatchId: BATCH,
+    };
+    const query = serializeStatementFilters(filters, DECEMBER);
+
+    expect(query).toBe(`de=2026-10-05&ate=2026-11-20&importacao=${BATCH}`);
+    expect(parse(query)).toEqual(filters);
+    expect(hasNarrowingFilters(filters)).toBe(true);
+    expect(toStatementQuery(filters).importBatch).toBe(BATCH);
   });
 });
 

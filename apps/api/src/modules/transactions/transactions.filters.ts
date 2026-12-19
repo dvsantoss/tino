@@ -24,6 +24,8 @@ export async function buildStatementWhere(
   ];
 
   if (filters.types) conditions.push({ type: { in: filters.types } });
+  // Lote de outro usuário não acha nada: o userId já está no where
+  if (filters.importBatch) conditions.push({ importBatchId: filters.importBatch });
   if (filters.min !== undefined || filters.max !== undefined) {
     conditions.push(absoluteAmountIn(filters));
   }

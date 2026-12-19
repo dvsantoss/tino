@@ -56,7 +56,7 @@ const tagName = z.string(TAG_MESSAGES.nameInvalid).transform((value, context) =>
 });
 
 // Por nome: a API cria as que faltam; a mesma tag com outra grafia vale uma vez só
-const tags = z
+export const tags = z
   .array(tagName, TAG_MESSAGES.nameInvalid)
   .optional()
   .transform((names = []) =>
@@ -170,6 +170,7 @@ const filters = {
   categories: commaList(z.uuid(filtersInvalid)),
   tags: commaList(z.uuid(filtersInvalid)),
   types: commaList(z.enum(TRANSACTION_TYPES, filtersInvalid)),
+  importBatch: z.uuid(filtersInvalid).optional(),
   min: amountBound,
   max: amountBound,
 };

@@ -102,7 +102,8 @@ function FiltersForm({
       return;
     }
     // A busca não está no modal: continua a que estava
-    onApply({ ...result.data, search: filters.search });
+    // A busca e o lote de importação não têm seção no modal: seguem como estão
+    onApply({ ...result.data, search: filters.search, importBatchId: filters.importBatchId });
   }
 
   return (

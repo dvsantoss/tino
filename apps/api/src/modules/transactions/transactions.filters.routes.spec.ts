@@ -317,6 +317,44 @@ describe('busca e filtros em GET /transactions e /transactions/summary', () => {
     expect(second.body.nextOffset).toBeNull();
   });
 
+  describe('lote de importação', () => {
+    async function batchWith(ownerId: string, accountId: string) {
+      return prisma.importBatch.create({
+        data: {
+          userId: ownerId,
+          accountId,
+          fileName: 'extrato.csv',
+          transactionCount: 1,
+          balanceAdjustment: 0,
+        },
+      });
+    }
+
+    it('traz só as transações do lote, na lista e no resumo', async () => {
+      const batch = await batchWith(userId, checkingId);
+      const imported = await entry('Importada', -300);
+      await prisma.transaction.update({
+        where: { id: imported.id },
+        data: { importBatchId: batch.id },
+      });
+      await entry('Lançada à mão', -100);
+
+      expect(await descriptions(`importBatch=${batch.id}`)).toEqual(['Importada']);
+      const { body } = await summary(`importBatch=${batch.id}`);
+      expect(body).toMatchObject({ expense: 300, expenseCount: 1, incomeCount: 0 });
+    });
+
+    it('com o lote de outro usuário, não traz nada', async () => {
+      const otherAccount = await createAccount(otherUserId, 'Conta dela');
+      const batch = await batchWith(otherUserId, otherAccount.id);
+      await entry('Mercado meu', -100);
+
+      expect(await descriptions(`importBatch=${batch.id}`)).toEqual([]);
+      const { body } = await summary(`importBatch=${batch.id}`);
+      expect(body).toMatchObject({ expense: 0, expenseCount: 0 });
+    });
+  });
+
   describe('dados do usuário', () => {
     it('ignora conta e categoria de outro usuário e nunca mostra dado dele', async () => {
       const otherAccount = await createAccount(otherUserId, 'Conta dela');
@@ -346,6 +384,7 @@ describe('busca e filtros em GET /transactions e /transactions/summary', () => {
   it.each([
     ['conta malformada', 'accounts=abc', TRANSACTION_MESSAGES.filtersInvalid],
     ['tipo desconhecido', 'types=LOAN', TRANSACTION_MESSAGES.filtersInvalid],
+    ['lote malformado', 'importBatch=abc', TRANSACTION_MESSAGES.filtersInvalid],
     ['faixa invertida', 'min=200&max=100', TRANSACTION_MESSAGES.amountRangeInvalid],
   ])('responde 400 com %s', async (_, query, message) => {
     const list = await get<{ message: string }>(`/transactions?${NOVEMBER}&${query}`);

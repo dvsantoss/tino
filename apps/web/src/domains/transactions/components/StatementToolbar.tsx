@@ -1,4 +1,5 @@
 import type { Period } from '@repo/shared';
+import type { ReactNode } from 'react';
 
 import type { Account } from '@/domains/accounts/services/accounts';
 import type { Category } from '@/domains/categories/services/categories';
@@ -32,6 +33,8 @@ type StatementToolbarProps = {
   onApply: (filters: StatementFilters) => void;
   onClear: () => void;
   onSearch: (search: string) => void;
+  // O chip do lote de importação (?importacao=), montado pela tela
+  importChip?: ReactNode;
 };
 
 type ChipSpec = {
@@ -54,6 +57,7 @@ export function StatementToolbar({
   onApply,
   onClear,
   onSearch,
+  importChip,
 }: StatementToolbarProps) {
   const chips: ChipSpec[] = [
     {
@@ -116,6 +120,7 @@ export function StatementToolbar({
           onOpen={() => onOpen('period')}
           onReset={() => onApply({ ...filters, period: currentMonth })}
         />
+        {importChip}
         {chips.map((chip) =>
           chip.label ? (
             <AppliedFilterChip
